@@ -1,5 +1,7 @@
 #include "s3e_host_internal.h"
 
+#include "codboz_overlay.h"
+
 #define GL_WRAP_FLOAT1(name, t1)                                                                   \
     static S3E_SOFTFP void host_##name(t1 a) {                                                     \
         void (*real)(t1) = lookup_gl(#name);                                                       \
@@ -413,6 +415,7 @@ static EGLBoolean host_eglSwapBuffers(EGLDisplay display, EGLSurface surface) {
         driver_bind_framebuffer(0);
     }
     frontend_overlay_gl_present();
+    codboz_overlay_present(g_native_window.width, g_native_window.height);
     if (previous_framebuffer) {
         driver_bind_framebuffer(previous_framebuffer);
     }

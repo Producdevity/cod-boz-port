@@ -36,6 +36,7 @@ The expected APK version is `1.0.11` with SHA-256:
 ## Build
 
 ```bash
+git submodule update --init
 scripts/build-docker.sh
 ```
 

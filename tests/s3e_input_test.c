@@ -1,5 +1,7 @@
 #include "s3e_host_internal.h"
 
+#include "codboz_overlay.h"
+
 #include <assert.h>
 
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
@@ -211,6 +213,26 @@ uint64_t monotonic_ms(void) {
 
 void dispatch_due_timers(void) {}
 
+static int g_overlay_captured;
+static uint32_t g_overlay_buttons;
+static int g_overlay_lost_count;
+
+int codboz_overlay_input(uint32_t buttons, uint8_t hat_mask,
+                         const int32_t axes[CODBOZ_OVERLAY_AXIS_COUNT]) {
+    (void)hat_mask;
+    (void)axes;
+    g_overlay_buttons = buttons;
+    return g_overlay_captured;
+}
+
+void codboz_overlay_input_lost(void) {
+    g_overlay_lost_count++;
+}
+
+int codboz_overlay_face_button(int button) {
+    return button;
+}
+
 static int32_t record_keyboard_event(void *system_data, void *user_data) {
     struct keyboard_event_log *log = user_data;
     assert(log->count < ARRAY_SIZE(log->events));
@@ -292,6 +314,9 @@ static void reset_input(void) {
     g_fake_now = 0;
     g_pointer_down = 0;
     g_cursor_active = 0;
+    g_overlay_captured = 0;
+    g_overlay_buttons = 0;
+    g_overlay_lost_count = 0;
     s3eKeyboardClearState();
 
     assert(s3eKeyboardRegister(0, (void *)(uintptr_t)&record_keyboard_event, &g_key_events) == 0);
@@ -388,6 +413,28 @@ static void test_first_hold_publishes_down_until_release(void) {
     assert(s3eKeyboardGetState(TEST_XPERIA_KEY_SHOOT) == TEST_KEY_STATE_RELEASED);
     assert(s3eKeyboardUpdate() == 0);
     assert(s3eKeyboardGetState(TEST_XPERIA_KEY_SHOOT) == 0);
+}
+
+static void test_overlay_capture_releases_game_input(void) {
+    reset_input();
+
+    g_fake_buttons[TEST_SDL_BUTTON_RIGHTSHOULDER] = 1;
+    input_pump();
+    assert(g_key_events.count == 1);
+    assert(g_overlay_buttons == 1u << TEST_SDL_BUTTON_RIGHTSHOULDER);
+
+    g_overlay_captured = 1;
+    g_fake_buttons[TEST_SDL_BUTTON_BACK] = 1;
+    input_pump();
+    assert(g_key_events.count == 2);
+    assert_event(&g_key_events, 1, 0);
+    assert(!g_cursor_active);
+
+    g_overlay_captured = 0;
+    input_pump();
+    assert(!g_cursor_active);
+    assert(g_key_events.count == 3);
+    assert_event(&g_key_events, 2, 1);
 }
 
 static void test_overlapping_shoot_sources_release_once(void) {
@@ -537,6 +584,7 @@ int main(void) {
     test_retries_controller_discovery();
     test_disconnect_releases_input_and_reconnects();
     test_first_hold_publishes_down_until_release();
+    test_overlay_capture_releases_game_input();
     test_overlapping_shoot_sources_release_once();
     test_trigger_hysteresis_ignores_threshold_jitter();
     test_opposite_edges_survive_until_publication();

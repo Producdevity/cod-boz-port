@@ -21,6 +21,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+          submodules: true
       - name: Install host checks
         run: |
           sudo apt-get update

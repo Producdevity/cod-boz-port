@@ -30,7 +30,9 @@ HOST_TESTS := \
   $(BUILD_DIR)/tests/s3e_input_test
 ARM_TESTS := $(BUILD_DIR)/tests/codboz_frame_interpolation_test
 CFLAGS ?= -O2 -g
-PROJECT_CPPFLAGS := -D_GNU_SOURCE -Iinclude -Ithird_party/lzma
+SPO_DIR ?= third_party/sbc-port-overlay
+PORT_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
+PROJECT_CPPFLAGS := -D_GNU_SOURCE -Iinclude -Ithird_party/lzma -I$(SPO_DIR)/include
 PROJECT_CFLAGS := -std=c11 -Wall -Wextra -Werror
 TARGET_CFLAGS ?=
 LDFLAGS ?=
@@ -42,6 +44,7 @@ SHELL_FILES := $(shell find scripts packaging tests -type f -name '*.sh' | sort)
 LOADER_SRC := \
   src/codboz_assets.c \
   src/codboz_frame_interpolation.c \
+  src/codboz_overlay.c \
   src/main.c \
   src/s3e_config.c \
   src/s3e_audio.c \
@@ -62,6 +65,11 @@ LOADER_SRC := \
   src/s3e_zeroconf.c
 LOADER_OBJ := $(LOADER_SRC:%.c=$(BUILD_DIR)/%.o)
 
+SPO_SRC := $(addprefix $(SPO_DIR)/src/,core.c input.c menu.c config.c metrics.c mali.c \
+  sampler.c layout.c font.c gles.c gles1.c)
+SPO_OBJ := $(SPO_SRC:$(SPO_DIR)/src/%.c=$(BUILD_DIR)/spo/%.o)
+SPO_CFLAGS := -std=c11 -D_POSIX_C_SOURCE=200809L -I$(SPO_DIR)/include
+
 EXTRACT_SRC := \
   tools/apk_extract/codboz_apk_extract.c \
   third_party/lzma/LzmaDec.c
@@ -80,7 +88,7 @@ format-check:
 shellcheck:
 	$(SHELLCHECK) $(SHELL_FILES)
 
-$(LOADER_TARGET): $(LOADER_OBJ)
+$(LOADER_TARGET): $(LOADER_OBJ) $(SPO_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LOADER_LDLIBS)
 
 $(EXTRACT_TARGET): $(EXTRACT_OBJ)
@@ -89,6 +97,13 @@ $(EXTRACT_TARGET): $(EXTRACT_OBJ)
 $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
 	mkdir -p $(dir $@)
 	$(CC) $(PROJECT_CPPFLAGS) $(CFLAGS) $(PROJECT_CFLAGS) $(TARGET_CFLAGS) -MMD -MP -c -o $@ $<
+
+$(BUILD_DIR)/src/codboz_overlay.o: PROJECT_CPPFLAGS += \
+  $(if $(PORT_VERSION),-DCODBOZ_VERSION='"$(PORT_VERSION)"')
+
+$(BUILD_DIR)/spo/%.o: $(SPO_DIR)/src/%.c | $(BUILD_DIR)
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(TARGET_CFLAGS) $(SPO_CFLAGS) -MMD -MP -c -o $@ $<
 
 $(BUILD_DIR):
 	mkdir -p $@
@@ -188,7 +203,7 @@ $(BUILD_DIR)/tests/s3e_audio_unit_test: tests/s3e_audio_unit_test.c src/s3e_audi
 	$(HOST_CC) $(PROJECT_CPPFLAGS) $(HOST_TEST_CFLAGS) $(PROJECT_CFLAGS) \
 	  -o $@ tests/s3e_audio_unit_test.c src/s3e_audio_unit.c $(HOST_TEST_LDFLAGS)
 
-$(BUILD_DIR)/tests/s3e_input_test: tests/s3e_input_test.c src/s3e_input.c \
+$(BUILD_DIR)/tests/s3e_input_test: tests/s3e_input_test.c src/s3e_input.c include/codboz_overlay.h \
                                       include/s3e_host_internal.h | $(BUILD_DIR)
 	mkdir -p $(dir $@)
 	$(HOST_CC) $(PROJECT_CPPFLAGS) -Ddlsym=s3e_input_test_dlsym \
@@ -217,4 +232,5 @@ test-host-sanitize:
 
 -include $(LOADER_OBJ:.o=.d)
 -include $(EXTRACT_OBJ:.o=.d)
+-include $(SPO_OBJ:.o=.d)
 .PHONY: all check clean format format-check package shellcheck test-arm test-host test-host-sanitize zip

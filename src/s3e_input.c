@@ -1,5 +1,7 @@
 #include "s3e_host_internal.h"
 
+#include "codboz_overlay.h"
+
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
 
 enum {
@@ -22,6 +24,7 @@ enum {
     SDL_BUTTON_DPAD_DOWN = 12,
     SDL_BUTTON_DPAD_LEFT = 13,
     SDL_BUTTON_DPAD_RIGHT = 14,
+    SDL_OVERLAY_BUTTONS = 15,
 };
 
 enum {
@@ -297,11 +300,15 @@ static uint8_t input_current_hat_mask(void) {
     return mask;
 }
 
-static int input_button(int button) {
+static int input_button_raw(int button) {
     if (!g_controller || !g_sdl.GameControllerGetButton || button < 0) {
         return 0;
     }
     return g_sdl.GameControllerGetButton(g_controller, button) != 0;
+}
+
+static int input_button(int button) {
+    return input_button_raw(codboz_overlay_face_button(button));
 }
 
 static int32_t input_axis_raw(int axis) {
@@ -716,6 +723,7 @@ static void input_close_controller(void) {
     }
     g_controller = NULL;
     g_joystick = NULL;
+    codboz_overlay_input_lost();
 }
 
 static void input_refresh_controller(uint64_t now) {
@@ -731,6 +739,20 @@ static void input_refresh_controller(uint64_t now) {
         g_controller_scan_ms = now;
         input_scan_controllers();
     }
+}
+
+static int input_overlay_captured(void) {
+    uint32_t buttons = 0;
+    for (int button = 0; button < SDL_OVERLAY_BUTTONS; button++) {
+        if (input_button_raw(button)) {
+            buttons |= 1u << button;
+        }
+    }
+    int32_t axes[CODBOZ_OVERLAY_AXIS_COUNT];
+    for (int axis = 0; axis < CODBOZ_OVERLAY_AXIS_COUNT; axis++) {
+        axes[axis] = input_axis_raw(axis);
+    }
+    return codboz_overlay_input(buttons, g_hat_mask, axes);
 }
 
 void input_pump(void) {
@@ -755,6 +777,16 @@ void input_pump(void) {
     }
     g_sdl.GameControllerUpdate();
     g_hat_mask = input_current_hat_mask();
+
+    if (input_overlay_captured()) {
+        touchpad_release_all();
+        keyboard_release_all();
+        input_reset_triggers();
+        input_release_pointer();
+        g_prev_select = input_button(SDL_BUTTON_BACK);
+        g_input_last_ms = now;
+        goto out;
+    }
 
     if (!g_input_last_ms) {
         g_input_last_ms = now;

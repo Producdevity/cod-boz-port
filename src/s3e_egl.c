@@ -1,5 +1,7 @@
 #include "s3e_host_internal.h"
 
+#include "codboz_overlay.h"
+
 #include <limits.h>
 
 enum {
@@ -692,6 +694,11 @@ static EGLBoolean host_eglDestroyContext(EGLDisplay display, EGLContext context)
     }
     g_sdl.context_valid = 0;
     if (g_sdl.current) {
+        codboz_overlay_shutdown();
+    } else {
+        codboz_overlay_shutdown_lost();
+    }
+    if (g_sdl.current) {
         g_sdl.context_destroy_pending = 1;
     } else {
         g_sdl.api.GL_DeleteContext(g_sdl.context);
@@ -836,6 +843,11 @@ void *egl_backend_resolve(const char *name) {
 }
 
 void egl_backend_shutdown(void) {
+    if (g_sdl.context && g_sdl.current) {
+        codboz_overlay_shutdown();
+    } else {
+        codboz_overlay_shutdown_lost();
+    }
     if (g_sdl.context && g_sdl.api.GL_DeleteContext) {
         g_sdl.api.GL_DeleteContext(g_sdl.context);
     }
