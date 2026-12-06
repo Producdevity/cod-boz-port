@@ -101,7 +101,6 @@ $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
 	mkdir -p $(dir $@)
 	$(CC) $(PROJECT_CPPFLAGS) $(CFLAGS) $(PROJECT_CFLAGS) $(TARGET_CFLAGS) -MMD -MP -c -o $@ $<
 
-# Rewritten only when the version changes, so unchanged builds stay up to date.
 $(VERSION_SRC): FORCE | $(BUILD_DIR)
 	@printf 'const char codboz_version[] = "%s";\n' '$(PORT_VERSION)' > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi

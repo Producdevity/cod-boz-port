@@ -887,9 +887,7 @@ static int is_untagged_mpeg_audio(const uint8_t *data, uint32_t size) {
     return size >= 2 && data[0] == 0xFF && (data[1] & 0xE0) == 0xE0;
 }
 
-/* SDL_mixer 2.0.4 (ArkOS) detects MP3 only by an ID3 tag or an MPEG-1 frame sync, so it rejects
- * the game's untagged MPEG-2 music. An empty ID3v2.4 tag makes every mixer version decode it;
- * the padding avoids an mpg123 warning about an empty tag. */
+/* SDL_mixer 2.0.4 rejects untagged MPEG-2 MP3; the padding avoids an mpg123 warning. */
 static uint8_t *tag_mpeg_audio(const uint8_t *data, uint32_t size, uint32_t *tagged_size) {
     if (size > INT32_MAX - ID3_TAG_BYTES) {
         return NULL;
