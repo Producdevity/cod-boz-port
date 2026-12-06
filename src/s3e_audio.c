@@ -26,6 +26,9 @@ enum {
     SOUND_GENERATOR_CHUNK_SAMPLES = 4096,
     SOUND_GENERATOR_MAX_EXPANSION = 8,
     WAV_HEADER_BYTES = 44,
+    ID3_TAG_HEADER_BYTES = 10,
+    ID3_TAG_PADDING_BYTES = 10,
+    ID3_TAG_BYTES = ID3_TAG_HEADER_BYTES + ID3_TAG_PADDING_BYTES,
     S3E_CHANNEL_END_SAMPLE = 0,
     S3E_CHANNEL_GEN_AUDIO = 1,
     S3E_CHANNEL_STOP_AUDIO = 2,
@@ -880,19 +883,52 @@ static uint8_t *read_audio_file(const char *path, uint32_t *out_size) {
     return data;
 }
 
+static int is_untagged_mpeg_audio(const uint8_t *data, uint32_t size) {
+    return size >= 2 && data[0] == 0xFF && (data[1] & 0xE0) == 0xE0;
+}
+
+/* SDL_mixer 2.0.4 (ArkOS) detects MP3 only by an ID3 tag or an MPEG-1 frame sync, so it rejects
+ * the game's untagged MPEG-2 music. An empty ID3v2.4 tag makes every mixer version decode it;
+ * the padding avoids an mpg123 warning about an empty tag. */
+static uint8_t *tag_mpeg_audio(const uint8_t *data, uint32_t size, uint32_t *tagged_size) {
+    if (size > INT32_MAX - ID3_TAG_BYTES) {
+        return NULL;
+    }
+    uint8_t *tagged = calloc(1, (size_t)size + ID3_TAG_BYTES);
+    if (!tagged) {
+        return NULL;
+    }
+    memcpy(tagged, "ID3\x04", 4);
+    tagged[ID3_TAG_HEADER_BYTES - 1] = ID3_TAG_PADDING_BYTES;
+    memcpy(tagged + ID3_TAG_BYTES, data, size);
+    *tagged_size = size + ID3_TAG_BYTES;
+    return tagged;
+}
+
 static int play_audio_buffer(const void *buffer, uint32_t size, uint32_t repeat) {
     if (!buffer || size == 0 || size > INT32_MAX) {
         return 1;
     }
 
+    uint8_t *tagged = NULL;
+    if (is_untagged_mpeg_audio(buffer, size)) {
+        tagged = tag_mpeg_audio(buffer, size, &size);
+        if (!tagged) {
+            return 1;
+        }
+        buffer = tagged;
+    }
+
     void *rw = g_sdl_audio.RWFromConstMem(buffer, (int)size);
     if (!rw) {
+        free(tagged);
         return 1;
     }
 
     int channel = g_audio_channel;
     stop_audio_channel(channel, 1);
     void *chunk = g_mixer.LoadWAV_RW(rw, 1);
+    free(tagged);
     if (!chunk) {
         fprintf(stderr, "[audio] stream load failed on channel %d: %s\n", channel, mixer_error());
         return 1;

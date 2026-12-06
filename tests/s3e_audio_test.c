@@ -337,6 +337,24 @@ static void test_music_file_playback(void) {
     assert(s3eAudioStop() == 0);
 }
 
+static void test_untagged_mpeg_music_gets_id3_tag(void) {
+    const uint8_t mpeg2_frame[] = {0xFF, 0xF3, 0xC8, 0xC4, 0x00, 0x00};
+    assert(s3eAudioPlayFromBuffer(mpeg2_frame, sizeof(mpeg2_frame), 1) == 0);
+    const struct test_chunk *chunk = g_channels[TEST_SOUND_CHANNELS];
+    assert(chunk != NULL);
+    assert(chunk->size == sizeof(mpeg2_frame) + 20);
+    assert(memcmp(chunk->bytes, "ID3\x04", 4) == 0);
+    assert(chunk->bytes[9] == 10);
+    assert(memcmp(chunk->bytes + 20, mpeg2_frame, sizeof(mpeg2_frame)) == 0);
+
+    const uint8_t id3_tagged[] = {'I', 'D', '3', 3, 0, 0, 0, 0, 0, 0, 0xFF, 0xFB};
+    assert(s3eAudioPlayFromBuffer(id3_tagged, sizeof(id3_tagged), 1) == 0);
+    chunk = g_channels[TEST_SOUND_CHANNELS];
+    assert(chunk->size == sizeof(id3_tagged));
+    assert(memcmp(chunk->bytes, id3_tagged, sizeof(id3_tagged)) == 0);
+    assert(s3eAudioStop() == 0);
+}
+
 static void test_audio_channels_and_callbacks(void) {
     uint8_t wav[TEST_WAV_HEADER_SIZE + sizeof(int16_t)] = {0};
     memcpy(wav, "RIFF", 4);
@@ -378,6 +396,7 @@ int main(void) {
     test_sound_pause_status();
     test_stream_repeat_contract();
     test_music_file_playback();
+    test_untagged_mpeg_music_gets_id3_tag();
     test_audio_channels_and_callbacks();
     test_stereo_generator_is_rejected();
     audio_shutdown();
