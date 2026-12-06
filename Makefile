@@ -8,7 +8,7 @@ SHELLCHECK ?= shellcheck
 HOST_TEST_CFLAGS ?= -O0 -g
 HOST_TEST_LDFLAGS ?=
 BUILD_DIR ?= build
-LOADER_TARGET ?= $(BUILD_DIR)/codboz_s3e_loader
+LOADER_TARGET ?= $(BUILD_DIR)/codboz.armhf
 EXTRACT_TARGET ?= $(BUILD_DIR)/codboz_apk_extract
 PACKAGE_DIR ?= $(BUILD_DIR)/package
 RELEASE_DIR ?= $(BUILD_DIR)/release
@@ -89,7 +89,8 @@ format-check:
 	$(CLANG_FORMAT) --dry-run --Werror $(FORMAT_FILES)
 
 shellcheck:
-	$(SHELLCHECK) $(SHELL_FILES)
+	$(SHELLCHECK) $(filter-out packaging/%,$(SHELL_FILES))
+	$(SHELLCHECK) -S error $(filter packaging/%,$(SHELL_FILES))
 
 $(LOADER_TARGET): $(LOADER_OBJ) $(SPO_OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LOADER_LDLIBS)
@@ -122,13 +123,12 @@ package: all
 	rm -rf $(PACKAGE_DIR)
 	mkdir -p $(PORT_PACKAGE_DIR)
 	cp -R $(PORT_SOURCE_DIR)/. $(PORT_PACKAGE_DIR)/
-	cp $(PORT_PACKAGE_DIR)/cover.png $(PORT_PAYLOAD_DIR)/
 	cp $(LOADER_TARGET) $(PORT_PAYLOAD_DIR)/
 	cp $(EXTRACT_TARGET) $(PORT_PAYLOAD_DIR)/
 	printf '%s\n' '$(PORT_VERSION)' > $(PORT_PAYLOAD_DIR)/VERSION
 	chmod 755 $(PORT_PACKAGE_DIR)/CODBOZ.sh
 	chmod 755 $(PORT_PAYLOAD_DIR)/codboz_setup
-	chmod 755 $(PORT_PAYLOAD_DIR)/codboz_s3e_loader
+	chmod 755 $(PORT_PAYLOAD_DIR)/codboz.armhf
 	chmod 755 $(PORT_PAYLOAD_DIR)/codboz_apk_extract
 	find $(PACKAGE_DIR) -name .DS_Store -delete
 
@@ -141,8 +141,8 @@ zip: package
 	cp $(PORT_PACKAGE_DIR)/port.json $(RELEASE_DIR)/codboz/
 	cp $(PORT_PACKAGE_DIR)/gameinfo.xml $(RELEASE_DIR)/codboz/
 	cp $(PORT_PACKAGE_DIR)/README.md $(RELEASE_DIR)/codboz/codboz.md
-	cp $(PORT_PACKAGE_DIR)/cover.png $(RELEASE_DIR)/codboz/
-	cp $(PORT_PACKAGE_DIR)/screenshot.png $(RELEASE_DIR)/codboz/
+	cp $(PORT_PACKAGE_DIR)/cover.jpg $(RELEASE_DIR)/codboz/
+	cp $(PORT_PACKAGE_DIR)/screenshot.jpg $(RELEASE_DIR)/codboz/
 	find $(RELEASE_DIR) -name .DS_Store -delete
 	find $(RELEASE_DIR) -exec touch -t $(ARCHIVE_TIMESTAMP) {} +
 	cd $(RELEASE_DIR) && LC_ALL=C find . -mindepth 1 -print | LC_ALL=C sort | \

@@ -12,119 +12,46 @@ else
   controlfolder="/roms/ports/PortMaster"
 fi
 
-# shellcheck source=/dev/null
-source "$controlfolder/control.txt"
+source $controlfolder/control.txt
 export PORT_32BIT="Y"
-# shellcheck source=/dev/null
-[ -f "$controlfolder/tasksetter" ] && source "$controlfolder/tasksetter"
-# shellcheck source=/dev/null
 [ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && source "${controlfolder}/mod_${CFW_NAME}.txt"
 get_controls
 
-: "${directory:?PortMaster control.txt did not set directory}"
+GAMEDIR=/$directory/ports/codboz
+cd $GAMEDIR
+> "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
+echo "Package $(cat VERSION), $DEVICE_NAME ($DEVICE_CPU, ${DEVICE_RAM} GB), $CFW_NAME $CFW_VERSION, kernel $(uname -r)"
 
-gamedir="/$directory/ports/codboz"
-assetdir="$gamedir/assets"
-apkdir="$gamedir/apk"
-loader="$gamedir/codboz_s3e_loader"
-setup_script="$gamedir/codboz_setup"
-runtime_script="$gamedir/codboz_runtime.sh"
-s3e="$assetdir/boz.s3e.unpacked"
-savehome="$gamedir/savedata-home"
-config="$gamedir/config.txt"
-config_defaults="$gamedir/config.defaults.txt"
-
-mkdir -p "$savehome" "$apkdir" "$assetdir"
-cd "$gamedir" || exit 1
-: > "$gamedir/log.txt" && exec > >(tee "$gamedir/log.txt") 2>&1
-echo "Package $(cat VERSION 2>/dev/null), $DEVICE_NAME ($DEVICE_CPU, ${DEVICE_RAM} GB), $CFW_NAME $CFW_VERSION, kernel $(uname -r)"
-
-show_error() {
-  echo "ERROR: $1 - $2"
-  if command -v pm_show_error >/dev/null 2>&1; then
-    pm_show_error "$1: $2"
-  else
-    pm_message "$1: $2"
-    sleep 8
-  fi
-}
-
-# PortMaster overwrites packaged files during updates, so create the editable config once.
-if [ ! -f "$config" ]; then
-  if [ ! -f "$config_defaults" ]; then
-    show_error "Missing Configuration Defaults" "The port install is incomplete: config.defaults.txt is missing."
-    exit 1
-  fi
-  cp "$config_defaults" "$config"
-fi
+# PortMaster updates overwrite packaged files, so the editable config is created once.
+[ -f config.txt ] || cp config.defaults.txt config.txt
 
 has_game_data() {
-  [ -s "$s3e" ] && [ -s "$assetdir/blackops_etc.dz" ] && [ -s "$assetdir/blackops_gles1.dz" ]
+  [ -s assets/boz.s3e.unpacked ] && [ -s assets/blackops_etc.dz ] && [ -s assets/blackops_gles1.dz ]
 }
 
-require_file() {
-  if [ ! -f "$1" ]; then
-    show_error "$2" "$3"
-    exit 1
-  fi
-}
-
-require_executable() {
-  if [ ! -x "$1" ]; then
-    show_error "$2" "$3"
-    exit 1
-  fi
-}
-
-first_run_setup() {
-  require_executable "$setup_script" "Missing Setup Script" "The port install is incomplete: codboz_setup is missing."
-  require_file "$controlfolder/utils/patcher.txt" "PortMaster Update Required" "This port needs PortMaster's patcher utility. Update PortMaster, then launch again."
-
-  export PATCHER_FILE="$setup_script"
+if ! has_game_data; then
+  export GAMEDIR
+  export PATCHER_FILE="$GAMEDIR/codboz_setup"
   export PATCHER_GAME="Call of Duty: Black Ops Zombies"
   export PATCHER_TIME="10-30 minutes"
-
-  # shellcheck source=/dev/null
+  chmod +x "$PATCHER_FILE" codboz_apk_extract
   source "$controlfolder/utils/patcher.txt"
-}
-
-require_executable "$loader" "Missing Loader" "The port install is incomplete: codboz_s3e_loader is missing."
-require_file "$runtime_script" "Missing Runtime Helper" "The port install is incomplete: codboz_runtime.sh is missing."
-
-if ! has_game_data; then
-  first_run_setup
+  cd $GAMEDIR
 fi
-
 if ! has_game_data; then
-  show_error "Setup Failed" "Check ports/codboz/setup.log, then launch again."
+  pm_message "Setup did not finish. Check ports/codboz/setup.log, then launch again."
+  sleep 5
   pm_finish
   exit 1
 fi
 
-require_file "$s3e" "Missing Game Data" "Setup did not create assets/boz.s3e.unpacked."
+export HOME="$GAMEDIR/savedata-home"
+mkdir -p "$HOME"
+export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
+chmod +x codboz.armhf
 
-export HOME="$savehome"
+$GPTOKEYB2 "codboz.armhf" &
+pm_platform_helper "$GAMEDIR/codboz.armhf"
+./codboz.armhf --root "$GAMEDIR" --display-size "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" --run "$GAMEDIR/assets/boz.s3e.unpacked"
 
-if [ -S /var/run/pipewire-0 ]; then
-  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/var/run}"
-  export PIPEWIRE_RUNTIME_DIR="${PIPEWIRE_RUNTIME_DIR:-/var/run}"
-fi
-
-export SDL_GAMECONTROLLERCONFIG="${sdl_controllerconfig:-}"
-
-if [ -n "${GPTOKEYB:-}" ]; then
-  $GPTOKEYB "codboz_s3e_loader" &
-fi
-if command -v pm_platform_helper >/dev/null 2>&1; then
-  pm_platform_helper "$loader"
-fi
-
-${TASKSET:-} bash "$runtime_script" "$loader" \
-  --root "$gamedir" \
-  --display-size "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" \
-  --run "$s3e" &
-game_pid=$!
-wait "$game_pid"
-status=$?
 pm_finish
-exit "$status"

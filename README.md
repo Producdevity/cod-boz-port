@@ -16,6 +16,8 @@ ports/codboz/apk/game.apk
 
 On first launch, PortMaster's patcher UI runs `ports/codboz/codboz_setup`. The setup extracts the bundled Marmalade payload and music assets into `ports/codboz/assets`, decompresses `boz.s3e` to `boz.s3e.unpacked`, reads the resource CDN from that unpacked payload, and downloads the required `.dz` archives into `ports/codboz/assets`.
 
+To install without internet, copy `blackops_etc.dz` and `blackops_gles1.dz` to `ports/codboz/apk/` next to the APK. Setup moves them into `ports/codboz/assets`, checks their SHA-256, and downloads only an archive that is missing or fails the check.
+
 The expected APK version is `1.0.11` with SHA-256:
 
 ```text

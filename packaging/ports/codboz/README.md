@@ -2,23 +2,11 @@
 
 Thanks to Ideaworks3D and Activision for the original Android release.
 
-This port does not include game data. You need to provide your own legally owned Android APK.
+The package holds no game data. Copy the Android 1.0.11 APK from your own Android device to `ports/codboz/apk/game.apk` (SHA-256 `359ee68b6e0a3a66e921ec9b955b290dedb93135fd3c20904bc1bb6f47b5499d`). The first launch unpacks it and downloads the resource archives the game downloads on Android, so connect to Wi-Fi first. Progress is in `ports/codboz/setup.log`.
 
-## Installation
+To install without internet, also copy `blackops_etc.dz` and `blackops_gles1.dz` to `ports/codboz/apk/`. Setup checks them and downloads only an archive that is missing or fails its checksum.
 
-Copy the APK to:
-
-```text
-ports/codboz/apk/game.apk
-```
-
-On first launch, the PortMaster setup screen extracts the required Marmalade files and downloads the game resource archives.
-
-Expected APK SHA-256:
-
-```text
-359ee68b6e0a3a66e921ec9b955b290dedb93135fd3c20904bc1bb6f47b5499d
-```
+Tested on an RG35XX H (muOS) and an RG40XX H (KNULLI).
 
 ## Controls
 
@@ -66,13 +54,10 @@ capture.
 The default player name is `JeKaleVader`. `player_name` accepts up to 13 letters,
 numbers, spaces, hyphens, underscores or periods.
 
-## Testing
+## Compile
 
-| Distribution | Graphics         | Hardware                | Result                                                            |
-| ------------ | ---------------- | ----------------------- | ----------------------------------------------------------------- |
-| ROCKNIX      | Wayland / Sway   | Not tested              | Not tested yet                                                    |
-| muOS         | fbdev / libmali  | RG35XX H, H700, 640x480 | Current package launches; online and Local Wi-Fi tested           |
-| dArkOS       | KMSDRM / libmali | Not tested              | Not tested yet                                                    |
-| KNULLI       | KMSDRM / libmali | RG40XX H, H700, 640x480 | Online and Local Wi-Fi previously tested; current package pending |
-| ArkOS        | Varies by device | Not tested              | Not tested yet                                                    |
-| AmberELEC    | legacy libmali   | Not tested              | Not tested yet                                                    |
+```shell
+git clone --recursive https://github.com/Producdevity/cod-boz-port
+cd cod-boz-port
+scripts/build-docker.sh
+```

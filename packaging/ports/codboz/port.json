@@ -2,16 +2,16 @@
   "version": 4,
   "name": "codboz.zip",
   "items": ["CODBOZ.sh", "codboz"],
-  "items_opt": null,
+  "items_opt": [],
   "attr": {
     "title": "Call of Duty: Black Ops Zombies",
     "porter": ["Producdevity"],
     "desc": "A survival-horror wave shooter based on the Android release of Call of Duty: Black Ops Zombies.",
     "desc_md": null,
-    "inst": "Requires a previously purchased Android 1.0.11 APK. Copy it to ports/codboz/apk/game.apk, then launch the port to run first-launch setup.",
-    "inst_md": "### Android APK Instructions\nCopy your previously purchased Android 1.0.11 APK to `ports/codboz/apk/game.apk`, then launch the port. First launch extracts the Marmalade payload, downloads the required game resource archives, and prepares `ports/codboz/assets`.",
+    "inst": "Copy the Android 1.0.11 APK from your own Android device to ports/codboz/apk/game.apk. The first launch unpacks it and downloads the game's resource archives, so connect to Wi-Fi, or copy blackops_etc.dz and blackops_gles1.dz to the same folder.",
+    "inst_md": null,
     "genres": ["fps", "action"],
-    "image": {},
+    "image": null,
     "rtr": false,
     "exp": true,
     "runtime": [],
@@ -19,6 +19,6 @@
     "availability": "paid",
     "reqs": [],
     "arch": ["armhf"],
-    "min_glibc": "2.22"
+    "min_glibc": "2.27"
   }
 }

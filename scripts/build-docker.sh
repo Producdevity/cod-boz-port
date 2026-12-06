@@ -19,4 +19,4 @@ docker run --rm \
     CFLAGS=-O2 \
     TARGET_CFLAGS="-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard"
 
-file build/codboz_s3e_loader build/codboz_apk_extract
+file build/codboz.armhf build/codboz_apk_extract

@@ -137,18 +137,17 @@ gamedir="$target_root${payload_directory:+/$payload_directory}/codboz"
 portdir="$target_root${port_directory:+/$port_directory}"
 
 executables=(
-  "$payload/codboz_s3e_loader"
+  "$payload/codboz.armhf"
   "$payload/codboz_apk_extract"
   "$payload/codboz_setup"
   "$package_dir/CODBOZ.sh"
 )
 files=(
   "$payload/config.defaults.txt"
-  "$payload/codboz_runtime.sh"
   "$payload/VERSION"
   "$package_dir/gameinfo.xml"
-  "$package_dir/cover.png"
-  "$package_dir/screenshot.png"
+  "$package_dir/cover.jpg"
+  "$package_dir/screenshot.jpg"
 )
 for required in "${executables[@]}"; do
   if [ ! -x "$required" ]; then
@@ -185,16 +184,15 @@ gamedir="$1"
 mkdir -p "$gamedir" "$gamedir/apk" "$gamedir/assets" "$gamedir/licenses"
 REMOTE_MKDIR
 
-scp "$payload/codboz_s3e_loader" "$host:$gamedir/codboz_s3e_loader.tmp"
+scp "$payload/codboz.armhf" "$host:$gamedir/codboz.armhf.tmp"
 scp "$payload/codboz_apk_extract" "$host:$gamedir/codboz_apk_extract.tmp"
 scp "$payload/codboz_setup" "$host:$gamedir/codboz_setup.tmp"
 scp "$package_dir/CODBOZ.sh" "$host:$portdir/CODBOZ.sh.tmp"
 scp "$payload/config.defaults.txt" "$host:$gamedir/config.defaults.txt.tmp"
-scp "$payload/codboz_runtime.sh" "$host:$gamedir/codboz_runtime.sh.tmp"
 scp "$payload/VERSION" "$host:$gamedir/VERSION.tmp"
 scp "$package_dir/gameinfo.xml" "$host:$gamedir/gameinfo.xml.tmp"
-scp "$package_dir/cover.png" "$host:$gamedir/cover.png.tmp"
-scp "$package_dir/screenshot.png" "$host:$gamedir/screenshot.png.tmp"
+scp "$package_dir/cover.jpg" "$host:$gamedir/cover.jpg.tmp"
+scp "$package_dir/screenshot.jpg" "$host:$gamedir/screenshot.jpg.tmp"
 scp "$payload/licenses/"*.txt "$host:$gamedir/licenses/"
 
 ssh "$host" 'sh -s' -- "$gamedir" "$portdir" <<'REMOTE_INSTALL'
@@ -202,28 +200,27 @@ set -e
 gamedir="$1"
 portdir="$2"
 
-pids="$(pidof codboz_s3e_loader 2>/dev/null || true)"
+pids="$(pidof codboz.armhf 2>/dev/null || true)"
 [ -n "$pids" ] && kill -TERM $pids 2>/dev/null || true
 sleep 0.5
-pids="$(pidof codboz_s3e_loader 2>/dev/null || true)"
+pids="$(pidof codboz.armhf 2>/dev/null || true)"
 [ -n "$pids" ] && kill -KILL $pids 2>/dev/null || true
 
-mv "$gamedir/codboz_s3e_loader.tmp" "$gamedir/codboz_s3e_loader"
+mv "$gamedir/codboz.armhf.tmp" "$gamedir/codboz.armhf"
 mv "$gamedir/codboz_apk_extract.tmp" "$gamedir/codboz_apk_extract"
 mv "$gamedir/codboz_setup.tmp" "$gamedir/codboz_setup"
 mv "$portdir/CODBOZ.sh.tmp" "$portdir/CODBOZ.sh"
 mv "$gamedir/config.defaults.txt.tmp" "$gamedir/config.defaults.txt"
-mv "$gamedir/codboz_runtime.sh.tmp" "$gamedir/codboz_runtime.sh"
 mv "$gamedir/VERSION.tmp" "$gamedir/VERSION"
 mv "$gamedir/gameinfo.xml.tmp" "$gamedir/gameinfo.xml"
-mv "$gamedir/cover.png.tmp" "$gamedir/cover.png"
-mv "$gamedir/screenshot.png.tmp" "$gamedir/screenshot.png"
+mv "$gamedir/cover.jpg.tmp" "$gamedir/cover.jpg"
+mv "$gamedir/screenshot.jpg.tmp" "$gamedir/screenshot.jpg"
 
-chmod 755 "$gamedir/codboz_s3e_loader" "$gamedir/codboz_apk_extract" \
+chmod 755 "$gamedir/codboz.armhf" "$gamedir/codboz_apk_extract" \
   "$gamedir/codboz_setup" "$portdir/CODBOZ.sh"
-chmod 644 "$gamedir/config.defaults.txt" "$gamedir/codboz_runtime.sh" "$gamedir/VERSION" \
-  "$gamedir/gameinfo.xml" "$gamedir/cover.png" \
-  "$gamedir/screenshot.png" "$gamedir/licenses/"*.txt
+chmod 644 "$gamedir/config.defaults.txt" "$gamedir/VERSION" \
+  "$gamedir/gameinfo.xml" "$gamedir/cover.jpg" \
+  "$gamedir/screenshot.jpg" "$gamedir/licenses/"*.txt
 
 if [ ! -f "$gamedir/apk/game.apk" ]; then
   echo "Note: place the Android APK at $gamedir/apk/game.apk for first-launch setup." >&2
