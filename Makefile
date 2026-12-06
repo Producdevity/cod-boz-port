@@ -31,7 +31,10 @@ HOST_TESTS := \
 ARM_TESTS := $(BUILD_DIR)/tests/codboz_frame_interpolation_test
 CFLAGS ?= -O2 -g
 SPO_DIR ?= third_party/sbc-port-overlay
-PORT_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null)
+PORT_RELEASE := 0.1.3
+PORT_COMMIT ?= $(shell git describe --always --dirty --exclude '*' 2>/dev/null)
+PORT_VERSION := $(PORT_RELEASE) ($(or $(PORT_COMMIT),unknown commit))
+VERSION_SRC := $(BUILD_DIR)/codboz_version.c
 PROJECT_CPPFLAGS := -D_GNU_SOURCE -Iinclude -Ithird_party/lzma -I$(SPO_DIR)/include
 PROJECT_CFLAGS := -std=c11 -Wall -Wextra -Werror
 TARGET_CFLAGS ?=
@@ -63,7 +66,7 @@ LOADER_SRC := \
   src/mdns_wire.c \
   src/zeroconf_platform_posix.c \
   src/s3e_zeroconf.c
-LOADER_OBJ := $(LOADER_SRC:%.c=$(BUILD_DIR)/%.o)
+LOADER_OBJ := $(LOADER_SRC:%.c=$(BUILD_DIR)/%.o) $(VERSION_SRC:.c=.o)
 
 SPO_SRC := $(addprefix $(SPO_DIR)/src/,core.c input.c menu.c config.c metrics.c mali.c \
   sampler.c layout.c font.c gles.c gles1.c)
@@ -98,8 +101,13 @@ $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR)
 	mkdir -p $(dir $@)
 	$(CC) $(PROJECT_CPPFLAGS) $(CFLAGS) $(PROJECT_CFLAGS) $(TARGET_CFLAGS) -MMD -MP -c -o $@ $<
 
-$(BUILD_DIR)/src/codboz_overlay.o: PROJECT_CPPFLAGS += \
-  $(if $(PORT_VERSION),-DCODBOZ_VERSION='"$(PORT_VERSION)"')
+# Rewritten only when the version changes, so unchanged builds stay up to date.
+$(VERSION_SRC): FORCE | $(BUILD_DIR)
+	@printf 'const char codboz_version[] = "%s";\n' '$(PORT_VERSION)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
+
+$(VERSION_SRC:.c=.o): $(VERSION_SRC)
+	$(CC) $(CFLAGS) $(TARGET_CFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/spo/%.o: $(SPO_DIR)/src/%.c | $(BUILD_DIR)
 	mkdir -p $(dir $@)
@@ -118,6 +126,7 @@ package: all
 	cp $(PORT_PACKAGE_DIR)/cover.png $(PORT_PAYLOAD_DIR)/
 	cp $(LOADER_TARGET) $(PORT_PAYLOAD_DIR)/
 	cp $(EXTRACT_TARGET) $(PORT_PAYLOAD_DIR)/
+	printf '%s\n' '$(PORT_VERSION)' > $(PORT_PAYLOAD_DIR)/VERSION
 	chmod 755 $(PORT_PACKAGE_DIR)/CODBOZ.sh
 	chmod 755 $(PORT_PAYLOAD_DIR)/codboz_setup
 	chmod 755 $(PORT_PAYLOAD_DIR)/codboz_s3e_loader
@@ -233,4 +242,4 @@ test-host-sanitize:
 -include $(LOADER_OBJ:.o=.d)
 -include $(EXTRACT_OBJ:.o=.d)
 -include $(SPO_OBJ:.o=.d)
-.PHONY: all check clean format format-check package shellcheck test-arm test-host test-host-sanitize zip
+.PHONY: FORCE all check clean format format-check package shellcheck test-arm test-host test-host-sanitize zip

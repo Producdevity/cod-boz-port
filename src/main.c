@@ -1,4 +1,5 @@
 #include "codboz_frame_interpolation.h"
+#include "codboz_version.h"
 #include "s3e_host.h"
 #include "s3e_image.h"
 
@@ -206,6 +207,8 @@ static void install_terminate_handlers(void) {
 }
 
 int main(int argc, char **argv) {
+    fprintf(stderr, "COD BOZ port version %s\n", codboz_version);
+
     bool run = false;
     const char *root = NULL;
     const char *image_path = NULL;

@@ -37,6 +37,7 @@ config_defaults="$gamedir/config.defaults.txt"
 mkdir -p "$savehome" "$apkdir" "$assetdir"
 cd "$gamedir" || exit 1
 : > "$gamedir/log.txt" && exec > >(tee "$gamedir/log.txt") 2>&1
+echo "Package $(cat VERSION 2>/dev/null), $DEVICE_NAME ($DEVICE_CPU, ${DEVICE_RAM} GB), $CFW_NAME $CFW_VERSION, kernel $(uname -r)"
 
 show_error() {
   echo "ERROR: $1 - $2"

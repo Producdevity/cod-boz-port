@@ -46,6 +46,10 @@ This builds the ARMHF loader, builds the APK extraction helper, and stages a Por
 build/package/ports/codboz/
 ```
 
+The loader logs `COD BOZ port version <release> (<commit>)` at startup, and the
+package carries the same text in `codboz/VERSION`. Set `PORT_RELEASE` in the
+`Makefile` in each release commit.
+
 Host checks:
 
 ```sh

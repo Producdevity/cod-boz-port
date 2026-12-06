@@ -3,12 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "codboz_version.h"
 #include "s3e_host_internal.h"
 #include "spo.h"
-
-#ifndef CODBOZ_VERSION
-#define CODBOZ_VERSION NULL
-#endif
 
 enum { SDL_BUTTON_MAPPED = 15 };
 
@@ -38,7 +35,7 @@ static void overlay_init(void) {
     config.abi_version = SPO_ABI_VERSION;
     config.get_proc_address = overlay_get_proc;
     config.port_name = "Call of Duty: Black Ops Zombies";
-    config.port_version = CODBOZ_VERSION;
+    config.port_version = codboz_version;
     config.port_author = "Producdevity";
     if (g_root[0] && snprintf(g_config_path, sizeof(g_config_path), "%s/overlay.ini", g_root) <
                          (int)sizeof(g_config_path)) {
