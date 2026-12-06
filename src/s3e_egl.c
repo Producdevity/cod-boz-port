@@ -314,12 +314,17 @@ static int uses_sdl(EGLDisplay display) {
     return g_sdl.active && (!display || display == g_sdl.display || display == fallback_display());
 }
 
+/* A GBM build of EGL cannot present the game's native window; only KMS can. */
+static int native_egl_uses_gbm(void) {
+    return g_egl && dlsym(g_egl, "gbm_create_device");
+}
+
 static int sdl_owns_display(void) {
     const char *wayland_display = getenv("WAYLAND_DISPLAY");
     const char *x11_display = getenv("DISPLAY");
     const char *video_driver = getenv("SDL_VIDEODRIVER");
     return (wayland_display && wayland_display[0]) || (x11_display && x11_display[0]) ||
-           (video_driver && strcmp(video_driver, "kmsdrm") == 0);
+           (video_driver && strcmp(video_driver, "kmsdrm") == 0) || native_egl_uses_gbm();
 }
 
 static void apply_window_attributes(void) {
