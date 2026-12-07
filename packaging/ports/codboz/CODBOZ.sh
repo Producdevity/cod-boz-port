@@ -50,16 +50,8 @@ mkdir -p "$HOME"
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 chmod +x codboz.armhf
 
-launch=(./codboz.armhf)
-# SpruceOS on the Miyoo Flip has no /lib/ld-linux-armhf.so.3; its 32-bit loader and libraries are here.
-spruce_armhf=/mnt/SDCARD/Persistent/.32bit_chroot/usr/lib
-if [ ! -e /lib/ld-linux-armhf.so.3 ] && [ -x "$spruce_armhf/ld-linux-armhf.so.3" ]; then
-  launch=(env SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-kmsdrm}" LD_LIBRARY_PATH="$spruce_armhf"
-    "$spruce_armhf/ld-linux-armhf.so.3" --library-path "$spruce_armhf" ./codboz.armhf)
-fi
-
 $GPTOKEYB2 "codboz.armhf" &
 pm_platform_helper "$GAMEDIR/codboz.armhf"
-"${launch[@]}" --root "$GAMEDIR" --display-size "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" --run "$GAMEDIR/assets/boz.s3e.unpacked"
+./codboz.armhf --root "$GAMEDIR" --display-size "${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}" --run "$GAMEDIR/assets/boz.s3e.unpacked"
 
 pm_finish
