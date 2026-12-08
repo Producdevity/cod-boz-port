@@ -68,7 +68,7 @@ LOADER_SRC := \
   src/s3e_zeroconf.c
 LOADER_OBJ := $(LOADER_SRC:%.c=$(BUILD_DIR)/%.o) $(VERSION_SRC:.c=.o)
 
-SPO_SRC := $(addprefix $(SPO_DIR)/src/,core.c input.c menu.c config.c metrics.c mali.c \
+SPO_SRC := $(addprefix $(SPO_DIR)/src/,core.c pad.c input.c menu.c config.c metrics.c mali.c \
   sampler.c layout.c font.c gles.c gles1.c)
 SPO_OBJ := $(SPO_SRC:$(SPO_DIR)/src/%.c=$(BUILD_DIR)/spo/%.o)
 SPO_CFLAGS := -std=c11 -D_POSIX_C_SOURCE=200809L -I$(SPO_DIR)/include
