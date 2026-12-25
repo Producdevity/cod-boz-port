@@ -295,7 +295,7 @@ static int initialize_sdl(EGLDisplay display) {
         return 0;
     }
     configure_sdl_graphics_libraries();
-    /* The S3E loader owns fault handlers used by its compatibility boundary. */
+    /* SDL must not replace the SIGSEGV handler in main.c. */
     setenv("SDL_NO_SIGNAL_HANDLERS", "1", 1);
     if (g_sdl.api.InitSubSystem(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "[egl] SDL video initialization failed: %s\n", sdl_error());

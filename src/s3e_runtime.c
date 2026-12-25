@@ -56,20 +56,24 @@ int32_t s3eDeviceCheckPauseRequest(void) {
     return 0;
 }
 
-// Used to determine the device type and what controller binding set to use
+/* BOZ chooses its controller bindings from these values. The names are the game's. */
+enum {
+    DEVICE_TYPE_XPERIA_PLAY_BO = 0x12,
+    CONTROLS_BO_PLAYER_CONTROLS_WIN = 0x00080101,
+};
+
 int32_t s3eDeviceGetInt(uint32_t key) {
     switch (key) {
     case 0:
-        return 0x12; // XperiaPlayBO
+        return DEVICE_TYPE_XPERIA_PLAY_BO;
     case 10:
-        return 0x00080101; // BOPlayerControlsWin
+        return CONTROLS_BO_PLAYER_CONTROLS_WIN;
     default:
-        return 0; // falls back to BOPlayerControlsWin?
+        return 0;
     }
 }
 
-// This doesn't affect the active binding set,
-// but does affect things like hud controller hints
+/* These strings affect the controller hints in the HUD, not the bindings. */
 const char *s3eDeviceGetString(uint32_t key) {
     switch (key) {
     case 0:
