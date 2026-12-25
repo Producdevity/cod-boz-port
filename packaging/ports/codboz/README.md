@@ -2,7 +2,7 @@
 
 Thanks to Ideaworks3D and Activision for the original Android release.
 
-The package holds no game data. Copy the Android 1.0.11 APK from your own Android device to `ports/codboz/apk/game.apk` (SHA-256 `359ee68b6e0a3a66e921ec9b955b290dedb93135fd3c20904bc1bb6f47b5499d`). The first launch unpacks it and downloads the resource archives the game downloads on Android, so connect to Wi-Fi first. Progress is in `ports/codboz/setup.log`.
+The package contains no game data. Copy the Android 1.0.11 APK from your own Android device to `ports/codboz/apk/game.apk` (SHA-256 `359ee68b6e0a3a66e921ec9b955b290dedb93135fd3c20904bc1bb6f47b5499d`). Connect to Wi-Fi before the first launch: it unpacks the APK and downloads the game's resource archives. The log is `ports/codboz/setup.log`.
 
 To install without internet, also copy `blackops_etc.dz` and `blackops_gles1.dz` to `ports/codboz/apk/`. Setup checks them and downloads only an archive that is missing or fails its checksum.
 
@@ -27,8 +27,8 @@ Press Select to switch between cursor mode and game mode.
 
 ## Multiplayer
 
-Local Wi-Fi does not use a server. One device hosts and the others join from
-the Local Wi-Fi menu.
+For Local Wi-Fi, one device hosts and the others join from the Local Wi-Fi menu.
+No server is needed.
 
 Play Online uses the settings in `ports/codboz/config.txt`:
 
@@ -39,20 +39,14 @@ voice_chat=1
 player_name=JeKaleVader
 ```
 
-New installations default to `boz-online.xubi.org`, the server used by the PS
-Vita port, so Play Online supports cross-play without additional setup. Existing
-`config.txt` files are preserved during updates. Everyone in a match must use the
-same server. Leave `multiplayer_proxy=0`. Clear `multiplayer_server` to disable
-Play Online. Local Wi-Fi will continue to work.
+| Setting | Value |
+| ------- | ----- |
+| `multiplayer_server` | Server for Play Online. The default is also used by the PS Vita port, so you can play with Vita players. Everyone in a match must use the same server. Leave it empty to turn Play Online off. |
+| `multiplayer_proxy` | Must be `0`. `1` turns Play Online off. |
+| `voice_chat` | `1` plays the voices of other players and records yours if the device has a microphone. Most Linux handhelds need a supported USB microphone or audio adapter for that. `0` turns both off. |
+| `player_name` | Up to 13 letters, numbers, spaces, hyphens, underscores or periods. |
 
-Voice chat defaults to on so remote players can be heard. The game also attempts
-to open a microphone when `voice_chat=1`, but most Linux handhelds do not expose
-an ALSA capture device. Voice input on those systems requires a supported USB
-microphone or audio adapter. Set `voice_chat=0` to disable both playback and
-capture.
-
-The default player name is `JeKaleVader`. `player_name` accepts up to 13 letters,
-numbers, spaces, hyphens, underscores or periods.
+Updates keep your `config.txt`.
 
 ## Compile
 

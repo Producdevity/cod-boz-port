@@ -3,7 +3,7 @@
   <game>
     <path>./CODBOZ.sh</path>
     <name>Call of Duty: Black Ops Zombies</name>
-    <desc>A survival-horror wave shooter based on the Android release of Call of Duty: Black Ops Zombies.</desc>
+    <desc>The Android release of Call of Duty: Black Ops Zombies, a shooter in which you survive waves of zombies.</desc>
     <releasedate>20111201T000000</releasedate>
     <developer>Ideaworks3D</developer>
     <publisher>Activision</publisher>

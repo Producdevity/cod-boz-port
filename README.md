@@ -1,20 +1,24 @@
 # COD BOZ PortMaster Loader
 
-Work-in-progress ARMHF loader for the Android Marmalade build of Call of Duty: Black Ops Zombies.
+ARMHF loader that runs the Android version of Call of Duty: Black Ops Zombies on PortMaster devices. Work in progress.
 
-This repository contains only loader/source code, a first-launch APK extractor, and packaging scripts. It does not contain redistributable game data.
+This repository contains the loader, a tool that extracts the APK on first launch, and packaging scripts. It contains no game data.
 
 <img width="4032" height="3024" alt="IMG_2626" src="https://github.com/user-attachments/assets/8aa8945d-daa2-4a0d-8188-a21527c667aa" />
 
 ## Game Data
 
-Place your legally owned Android APK on the device at:
+Copy the APK from your own Android device to:
 
 ```text
 ports/codboz/apk/game.apk
 ```
 
-On first launch, PortMaster's patcher UI runs `ports/codboz/codboz_setup`. The setup extracts the bundled Marmalade payload and music assets into `ports/codboz/assets`, decompresses `boz.s3e` to `boz.s3e.unpacked`, reads the resource CDN from that unpacked payload, and downloads the required `.dz` archives into `ports/codboz/assets`.
+On first launch, PortMaster's patcher runs `ports/codboz/codboz_setup`, which fills `ports/codboz/assets` in three steps:
+
+1. Extract the Marmalade program and the music from the APK.
+2. Decompress `boz.s3e` to `boz.s3e.unpacked`.
+3. Read the address of the game's download server from `boz.s3e.unpacked` and download the `.dz` archives.
 
 To install without internet, copy `blackops_etc.dz` and `blackops_gles1.dz` to `ports/codboz/apk/` next to the APK. Setup moves them into `ports/codboz/assets`, checks their SHA-256, and downloads only an archive that is missing or fails the check.
 
@@ -27,9 +31,9 @@ The expected APK version is `1.0.11` with SHA-256:
 ## Layout
 
 - `src/`: loader and runtime source.
-- `include/`: runtime headers.
-- `tools/apk_extract/`: first-launch APK extraction helper.
-- `third_party/lzma/`: public-domain LZMA SDK decoder used by the helper.
+- `include/`: headers.
+- `tools/apk_extract/`: APK extractor for the first launch.
+- `third_party/lzma/`: public-domain LZMA SDK decoder used by the extractor.
 - `packaging/`: PortMaster launcher files.
 - `scripts/`: build and deployment helpers.
 - `build/`: generated output.
@@ -42,17 +46,14 @@ git submodule update --init
 scripts/build-docker.sh
 ```
 
-This builds the ARMHF loader, builds the APK extraction helper, and stages a PortMaster package tree under:
-
-```text
-build/package/ports/codboz/
-```
+This builds the loader and the APK extractor, runs the ARM test, and creates `build/codboz.zip` and the
+package folder `build/package/ports/codboz/`.
 
 The loader logs `COD BOZ port version <release> (<commit>)` at startup, and the
 package carries the same text in `codboz/VERSION`. Set `PORT_RELEASE` in the
 `Makefile` in each release commit.
 
-Host checks:
+Host checks, which need `clang-format` and `shellcheck`:
 
 ```sh
 make check
@@ -61,8 +62,7 @@ make test-host-sanitize
 
 ## Multiplayer
 
-Local Wi-Fi works without a server. Play Online uses the settings in
-`config.txt` in the port directory:
+Local Wi-Fi works without a server. Play Online uses `config.txt` in the port directory:
 
 ```text
 multiplayer_server=boz-online.xubi.org
@@ -71,29 +71,21 @@ voice_chat=1
 player_name=JeKaleVader
 ```
 
-New installations default to `boz-online.xubi.org`, the server used by the PS
-Vita port, so Play Online supports cross-play without additional setup. Existing
-`config.txt` files are preserved during updates. All players in a match must use
-the same server address. Keep `multiplayer_proxy=0`; it is only relevant during
-development.
+| Setting | Value |
+| ------- | ----- |
+| `multiplayer_server` | Server for Play Online. The default is also used by the PS Vita port, so you can play with Vita players. Everyone in a match must use the same server. Leave it empty to turn Play Online off. |
+| `multiplayer_proxy` | Must be `0`. `1` turns Play Online off. |
+| `voice_chat` | `1` plays the voices of other players and records yours if the device has a microphone. Most Linux handhelds need a supported USB microphone or audio adapter for that. `0` turns both off. |
+| `player_name` | Up to 13 letters, numbers, spaces, hyphens, underscores or periods. |
 
-A compatible Go server and self-hosting instructions live in the
-[`cod-boz-online`](https://github.com/Producdevity/cod-boz-online) repository.
+Updates keep your `config.txt`.
 
-Voice chat defaults to on so remote players can be heard. The game also attempts
-to open a microphone when `voice_chat=1`, but most Linux handhelds do not expose
-an ALSA capture device. Voice input on those systems requires a supported USB
-microphone or audio adapter. Set `voice_chat=0` to disable both playback and
-capture.
-
-The default player name is `JeKaleVader`. `player_name` accepts up to 13 letters,
-numbers, spaces, hyphens, underscores or periods.
+To host your own server, see [`cod-boz-online`](https://github.com/Producdevity/cod-boz-online).
 
 ## Deploy
 
-After building, run the deploy script for the operating system on your PortMaster
-device. The OS-specific scripts use `scripts/deploy.sh` internally; do not run
-`scripts/deploy.sh` directly.
+Build first, then run the script for the firmware on the device. `<ssh-host>` is the device's hostname or
+IP address.
 
 ```bash
 scripts/deploy-muos.sh <ssh-host>
@@ -104,21 +96,15 @@ scripts/deploy-amberelec.sh <ssh-host>
 scripts/deploy-spruce.sh <ssh-host>
 ```
 
-Replace `<ssh-host>` with the device's hostname or IP address.
+| Firmware | Default folder | Other folders |
+| -------- | -------------- | ------------- |
+| muOS | `/mnt/mmc` | `--sdcard` (`/mnt/sdcard`) |
+| KNULLI | `/userdata/roms` | `--share` (`/media/SHARE/roms`), `--roms` (`/roms`) |
+| dArkOS, ArkOS | `/roms` | `--roms2` (`/roms2`) |
+| ROCKNIX, AmberELEC | `/storage/roms` | |
+| SpruceOS | `/mnt/SDCARD/Roms/PORTS` | |
 
-The muOS script defaults to `/mnt/mmc` and also supports `--sdcard`.
+Every script also accepts `--root PATH`.
 
-The KNULLI script defaults to KNULLI's active storage (`/userdata/roms`).
-It also supports `--share`, `--roms`, and `--root PATH`.
-
-The dArkOS/ArkOS script defaults to `/roms` and also supports `--roms2` and `--root PATH`.
-
-The ROCKNIX script defaults to `/storage/roms` and also supports `--root PATH`.
-
-The AmberELEC script defaults to `/storage/roms` and also supports `--root PATH`.
-
-The SpruceOS script defaults to `/mnt/SDCARD/Roms/PORTS` and also supports `--root PATH`.
-SpruceOS is not an officially supported PortMaster platform, so port compatibility
-depends on the device and SpruceOS version.
-
-The deployment scripts install from the staged package tree. Run `scripts/build-docker.sh` first.
+PortMaster does not officially support SpruceOS. Whether the port runs there depends on the device and the
+SpruceOS version.

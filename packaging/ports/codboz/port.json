@@ -6,7 +6,7 @@
   "attr": {
     "title": "Call of Duty: Black Ops Zombies",
     "porter": ["Producdevity"],
-    "desc": "A survival-horror wave shooter based on the Android release of Call of Duty: Black Ops Zombies.",
+    "desc": "The Android release of Call of Duty: Black Ops Zombies, a shooter in which you survive waves of zombies.",
     "desc_md": null,
     "inst": "Copy the Android 1.0.11 APK from your own Android device to ports/codboz/apk/game.apk. The first launch unpacks it and downloads the game's resource archives, so connect to Wi-Fi, or copy blackops_etc.dz and blackops_gles1.dz to the same folder.",
     "inst_md": null,
