@@ -54,8 +54,7 @@ static void test_offline_defaults(void) {
 }
 
 static void test_direct_multiplayer_server(void) {
-    write_control_config("multiplayer_server=192.0.2.10\n"
-                         "multiplayer_proxy=0\n");
+    write_control_config("multiplayer_server=192.0.2.10\n");
     s3e_host_set_config((const uint8_t *)embedded_config, (uint32_t)strlen(embedded_config));
 
     assert_config_string("GAME", "OnlineAccount", "GENERIC");
@@ -75,19 +74,26 @@ static void test_direct_multiplayer_server(void) {
     remove_control_config();
 }
 
-static void test_invalid_values_and_proxy_flag(void) {
-    write_control_config("multiplayer_server=direct.example\n"
-                         "multiplayer_proxy=not-a-number\n");
-    s3e_host_set_config((const uint8_t *)embedded_config, (uint32_t)strlen(embedded_config));
-    assert_config_string("GAME", "OnlineAccount", "GENERIC");
-    assert(strcmp(s3e_multiplayer_resolve_hostname("auth.demonware.net"), "direct.example") == 0);
+static void test_removed_proxy_setting_is_ignored(void) {
+    static const char *const old_values[] = {"0", "1", "-1", "not-a-number", ""};
+    for (size_t i = 0; i < sizeof(old_values) / sizeof(old_values[0]); ++i) {
+        char config[256];
+        snprintf(config, sizeof(config),
+                 "multiplayer_server=direct.example\n"
+                 "multiplayer_proxy=%s\n"
+                 "voice_chat=1\n"
+                 "player_name=Old Config\n",
+                 old_values[i]);
+        write_control_config(config);
+        s3e_host_set_config((const uint8_t *)embedded_config, (uint32_t)strlen(embedded_config));
 
-    write_control_config("multiplayer_server=relay.example\n"
-                         "multiplayer_proxy=-1\n");
-    s3e_host_set_config((const uint8_t *)embedded_config, (uint32_t)strlen(embedded_config));
-    assert_config_string("GAME", "OnlineAccount", "NONE");
-    assert(strcmp(s3e_multiplayer_resolve_hostname("auth.demonware.net"), "auth.demonware.net") ==
-           0);
+        assert_config_string("GAME", "OnlineAccount", "GENERIC");
+        assert_config_string("GAME", "MatchmakingSearchAndPublishMode", "1");
+        assert_config_string("GAME", "VoiceChatEnabled", "1");
+        assert(strcmp(s3e_multiplayer_resolve_hostname("auth.demonware.net"), "direct.example") ==
+               0);
+        assert(strcmp(s3e_host_player_name(), "Old Config") == 0);
+    }
     remove_control_config();
 }
 
@@ -148,7 +154,7 @@ int main(void) {
 
     test_offline_defaults();
     test_direct_multiplayer_server();
-    test_invalid_values_and_proxy_flag();
+    test_removed_proxy_setting_is_ignored();
     test_voice_chat_opt_in();
     test_player_name();
     test_player_name_patch();

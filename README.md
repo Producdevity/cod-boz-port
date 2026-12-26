@@ -66,7 +66,6 @@ Local Wi-Fi works without a server. Play Online uses `config.txt` in the port di
 
 ```text
 multiplayer_server=boz-online.xubi.org
-multiplayer_proxy=0
 voice_chat=1
 player_name=JeKaleVader
 ```
@@ -74,7 +73,6 @@ player_name=JeKaleVader
 | Setting | Value |
 | ------- | ----- |
 | `multiplayer_server` | Server for Play Online. The default is also used by the PS Vita port, so you can play with Vita players. Everyone in a match must use the same server. Leave it empty to turn Play Online off. |
-| `multiplayer_proxy` | Must be `0`. `1` turns Play Online off. |
 | `voice_chat` | `1` plays the voices of other players and records yours if the device has a microphone. Most Linux handhelds need a supported USB microphone or audio adapter for that. `0` turns both off. |
 | `player_name` | Up to 13 letters, numbers, spaces, hyphens, underscores or periods. |
 

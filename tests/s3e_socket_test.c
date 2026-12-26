@@ -98,7 +98,7 @@ static void write_multiplayer_config(void) {
     snprintf(path, sizeof(path), "%s/config.txt", g_root);
     FILE *file = fopen(path, "w");
     assert(file);
-    int result = fputs("multiplayer_server=127.0.0.1\nmultiplayer_proxy=0\n", file);
+    int result = fputs("multiplayer_server=127.0.0.1\n", file);
     assert(result >= 0);
     result = fclose(file);
     assert(result == 0);

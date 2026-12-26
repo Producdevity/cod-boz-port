@@ -3,7 +3,6 @@
 static struct s3e_config_entry g_config_entries[S3E_CONFIG_MAX_ENTRIES];
 static size_t g_config_entry_count;
 static char g_multiplayer_server[128];
-static bool g_multiplayer_proxy;
 static bool g_voice_chat;
 static char g_player_name[14];
 
@@ -69,7 +68,6 @@ static bool valid_player_name(const char *value) {
 
 static void load_control_config(void) {
     g_multiplayer_server[0] = 0;
-    g_multiplayer_proxy = false;
     g_voice_chat = false;
     snprintf(g_player_name, sizeof(g_player_name), "Player");
 
@@ -102,8 +100,6 @@ static void load_control_config(void) {
 
         if (strcmp(key, "multiplayer_server") == 0) {
             snprintf(g_multiplayer_server, sizeof(g_multiplayer_server), "%s", value);
-        } else if (strcmp(key, "multiplayer_proxy") == 0) {
-            parse_flag(value, &g_multiplayer_proxy);
         } else if (strcmp(key, "voice_chat") == 0) {
             parse_flag(value, &g_voice_chat);
         } else if (strcmp(key, "player_name") == 0 && valid_player_name(value)) {
@@ -111,10 +107,6 @@ static void load_control_config(void) {
         }
     }
     fclose(file);
-
-    if (g_multiplayer_server[0] && g_multiplayer_proxy) {
-        fprintf(stderr, "[multiplayer] proxy mode is not supported\n");
-    }
 }
 
 const char *s3e_host_player_name(void) {
@@ -122,7 +114,7 @@ const char *s3e_host_player_name(void) {
 }
 
 static bool multiplayer_server_enabled(void) {
-    return g_multiplayer_server[0] != 0 && !g_multiplayer_proxy;
+    return g_multiplayer_server[0] != 0;
 }
 
 const char *s3e_multiplayer_resolve_hostname(const char *hostname) {

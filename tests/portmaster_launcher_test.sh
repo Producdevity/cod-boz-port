@@ -55,7 +55,7 @@ grep -qx 'finish' "$finish_result"
 cmp "$game_dir/config.defaults.txt" "$game_dir/config.txt"
 
 existing_config="$test_root/existing-config.txt"
-printf 'multiplayer_server=192.168.178.37\nmultiplayer_proxy=0' > "$existing_config"
+printf 'multiplayer_server=192.168.178.37\nvoice_chat=0' > "$existing_config"
 cp "$existing_config" "$game_dir/config.txt"
 for name in boz.s3e.unpacked blackops_etc.dz blackops_gles1.dz; do
   printf 'game-data\n' > "$game_dir/assets/$name"
