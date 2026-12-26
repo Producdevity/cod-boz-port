@@ -2,6 +2,8 @@
 
 enum {
     IS_AUDIO_UNIT_INTERFACE_ENTRIES = 13,
+    S3E_AUDIO_VOLUME = 0,
+    S3E_AUDIO_STATUS = 1,
 };
 
 static int32_t is_audio_unit_register(uint32_t id, void *callback, void *user_data) {
@@ -38,6 +40,15 @@ static int32_t is_audio_unit_stop(void) {
     return audio_unit_backend_stop();
 }
 
+static int32_t is_audio_unit_set_music_volume(int32_t volume) {
+    return s3eAudioSetInt(S3E_AUDIO_VOLUME, volume);
+}
+
+/* The game drops its current song unless this returns 1, so a paused song counts as playing. */
+static int32_t is_audio_unit_is_music_playing(void) {
+    return s3eAudioGetInt(S3E_AUDIO_STATUS) != 0;
+}
+
 int32_t is_audio_unit_get_interface(void *iface, uint32_t size) {
     void *table[IS_AUDIO_UNIT_INTERFACE_ENTRIES] = {
         (void *)(uintptr_t)&is_audio_unit_register,
@@ -51,8 +62,8 @@ int32_t is_audio_unit_get_interface(void *iface, uint32_t size) {
         (void *)(uintptr_t)&s3eAudioStop,
         (void *)(uintptr_t)&s3eAudioResume,
         (void *)(uintptr_t)&s3eAudioPause,
-        (void *)(uintptr_t)&s3eAudioSetInt,
-        (void *)(uintptr_t)&s3eAudioGetInt,
+        (void *)(uintptr_t)&is_audio_unit_set_music_volume,
+        (void *)(uintptr_t)&is_audio_unit_is_music_playing,
     };
 
     if (!iface || size != sizeof(table)) {

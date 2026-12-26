@@ -14,6 +14,7 @@ static int g_shutdown_calls;
 static int g_audio_call;
 static uint32_t g_audio_key;
 static int32_t g_audio_value;
+static int32_t g_audio_status;
 
 int32_t audio_unit_backend_set_callbacks(void *capture_callback, void *render_callback) {
     g_capture_callback = capture_callback;
@@ -67,7 +68,7 @@ int32_t s3eAudioSetInt(uint32_t key, int32_t value) {
 int32_t s3eAudioGetInt(uint32_t key) {
     g_audio_call = 6;
     g_audio_key = key;
-    return 22;
+    return g_audio_status;
 }
 
 static void test_interface_shape(void) {
@@ -111,8 +112,8 @@ static void test_music_delegates(void) {
     int32_t (*play_fn)(const char *, uint32_t) =
         (int32_t (*)(const char *, uint32_t))(uintptr_t)table[7];
     int32_t (*simple_fn)(void);
-    int32_t (*set_int_fn)(uint32_t, int32_t) = (int32_t (*)(uint32_t, int32_t))(uintptr_t)table[11];
-    int32_t (*get_int_fn)(uint32_t) = (int32_t (*)(uint32_t))(uintptr_t)table[12];
+    int32_t (*set_volume_fn)(int32_t) = (int32_t (*)(int32_t))(uintptr_t)table[11];
+    int32_t (*is_playing_fn)(void) = (int32_t (*)(void))(uintptr_t)table[12];
 
     assert(play_fn("music.mp3", 1) == 17);
     assert(g_audio_call == 1 && g_audio_value == 1);
@@ -122,10 +123,16 @@ static void test_music_delegates(void) {
     assert(simple_fn() == 19 && g_audio_call == 3);
     simple_fn = (int32_t (*)(void))(uintptr_t)table[10];
     assert(simple_fn() == 20 && g_audio_call == 4);
-    assert(set_int_fn(7, 99) == 21);
-    assert(g_audio_call == 5 && g_audio_key == 7 && g_audio_value == 99);
-    assert(get_int_fn(8) == 22);
-    assert(g_audio_call == 6 && g_audio_key == 8);
+    for (int32_t volume = 0; volume <= 256; volume += 128) {
+        assert(set_volume_fn(volume) == 21);
+        assert(g_audio_call == 5 && g_audio_key == 0 && g_audio_value == volume);
+    }
+    static const int32_t playing_by_status[] = {0, 1, 1};
+    for (int32_t status = 0; status < 3; ++status) {
+        g_audio_status = status;
+        assert(is_playing_fn() == playing_by_status[status]);
+        assert(g_audio_call == 6 && g_audio_key == 1);
+    }
 }
 
 int main(void) {
