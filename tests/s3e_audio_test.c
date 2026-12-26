@@ -4,8 +4,8 @@
 
 enum {
     TEST_SOUND_CHANNELS = 24,
-    TEST_AUDIO_CHANNELS = 2,
-    TEST_MIXER_CHANNELS = TEST_SOUND_CHANNELS + TEST_AUDIO_CHANNELS,
+    TEST_MUSIC_TYPE_DETECT = 0,
+    TEST_MUSIC_TYPE_MP3 = 6,
     TEST_SOUND_END_CALLBACK = 0,
     TEST_SOUND_STOP_CALLBACK = 2,
     TEST_SOUND_STEREO_GENERATOR_CALLBACK = 3,
@@ -27,10 +27,17 @@ struct test_end_sample_info {
 
 char g_root[1024] = ".";
 
-static struct test_chunk *g_channels[TEST_MIXER_CHANNELS];
-static int g_playing[TEST_MIXER_CHANNELS];
-static int g_paused[TEST_MIXER_CHANNELS];
-static int g_last_loops;
+static struct test_chunk *g_channels[TEST_SOUND_CHANNELS];
+static int g_playing[TEST_SOUND_CHANNELS];
+static int g_paused[TEST_SOUND_CHANNELS];
+static const void *g_music;
+static const uint8_t *g_music_source;
+static uint32_t g_music_size;
+static int g_music_type;
+static int g_music_play_count;
+static int g_music_playing;
+static int g_music_paused;
+static int g_music_volume;
 static uint32_t g_rw_size;
 static void (*g_finished_callback)(int channel);
 static int g_end_calls;
@@ -42,13 +49,6 @@ static int g_last_reps_remaining;
 static uint32_t read_le32(const uint8_t *bytes) {
     return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 |
            (uint32_t)bytes[3] << 24;
-}
-
-static void write_le32(uint8_t *bytes, uint32_t value) {
-    bytes[0] = (uint8_t)value;
-    bytes[1] = (uint8_t)(value >> 8);
-    bytes[2] = (uint8_t)(value >> 16);
-    bytes[3] = (uint8_t)(value >> 24);
 }
 
 static int fake_sdl_init(uint32_t flags) {
@@ -87,7 +87,7 @@ static int fake_open_audio(int frequency, uint16_t format, int channels, int chu
 static void fake_close_audio(void) {}
 
 static int fake_allocate_channels(int channel_count) {
-    assert(channel_count == TEST_MIXER_CHANNELS);
+    assert(channel_count == TEST_SOUND_CHANNELS);
     return channel_count;
 }
 
@@ -96,12 +96,12 @@ static void fake_channel_finished(void (*callback)(int channel)) {
 }
 
 static int fake_play_channel(int channel, void *chunk, int loops, int ticks) {
-    assert(channel >= 0 && channel < TEST_MIXER_CHANNELS);
+    assert(channel >= 0 && channel < TEST_SOUND_CHANNELS);
     assert(ticks == -1);
     g_channels[channel] = chunk;
     g_playing[channel] = 1;
     g_paused[channel] = 0;
-    g_last_loops = loops;
+    (void)loops;
     return channel;
 }
 
@@ -152,13 +152,60 @@ static void *fake_load_wav(void *source, int free_source) {
 
 static void fake_free_chunk(void *opaque_chunk) {
     struct test_chunk *chunk = opaque_chunk;
-    for (int channel = 0; channel < TEST_MIXER_CHANNELS; ++channel) {
+    for (int channel = 0; channel < TEST_SOUND_CHANNELS; ++channel) {
         if (g_channels[channel] == chunk) {
             g_channels[channel] = NULL;
         }
     }
     free(chunk->bytes);
     free(chunk);
+}
+
+static void *fake_load_music(void *source, int type, int free_source) {
+    assert(free_source == 1);
+    assert(!g_music);
+    g_music_source = source;
+    g_music_size = g_rw_size;
+    g_music_type = type;
+    g_music = &g_music_source;
+    return (void *)(uintptr_t)g_music;
+}
+
+static int fake_play_music(void *music, int play_count) {
+    assert(music == g_music);
+    g_music_play_count = play_count;
+    g_music_playing = 1;
+    g_music_paused = 0;
+    return 0;
+}
+
+static int fake_playing_music(void) {
+    return g_music_playing;
+}
+
+static int fake_halt_music(void) {
+    g_music_playing = 0;
+    return 0;
+}
+
+static void fake_pause_music(void) {
+    g_music_paused = 1;
+}
+
+static void fake_resume_music(void) {
+    g_music_paused = 0;
+}
+
+static int fake_volume_music(int volume) {
+    int previous = g_music_volume;
+    g_music_volume = volume;
+    return previous;
+}
+
+static void fake_free_music(void *music) {
+    assert(music == g_music);
+    assert(!g_music_playing);
+    g_music = NULL;
 }
 
 static int fake_query_spec(int *frequency, uint16_t *format, int *channels) {
@@ -203,6 +250,14 @@ void *dlsym(void *handle, const char *name) {
     TEST_SYMBOL("Mix_Volume", fake_volume)
     TEST_SYMBOL("Mix_LoadWAV_RW", fake_load_wav)
     TEST_SYMBOL("Mix_FreeChunk", fake_free_chunk)
+    TEST_SYMBOL("Mix_LoadMUSType_RW", fake_load_music)
+    TEST_SYMBOL("Mix_PlayMusic", fake_play_music)
+    TEST_SYMBOL("Mix_PlayingMusic", fake_playing_music)
+    TEST_SYMBOL("Mix_HaltMusic", fake_halt_music)
+    TEST_SYMBOL("Mix_PauseMusic", fake_pause_music)
+    TEST_SYMBOL("Mix_ResumeMusic", fake_resume_music)
+    TEST_SYMBOL("Mix_VolumeMusic", fake_volume_music)
+    TEST_SYMBOL("Mix_FreeMusic", fake_free_music)
     TEST_SYMBOL("Mix_QuerySpec", fake_query_spec)
     TEST_SYMBOL("Mix_SetPostMix", fake_set_post_mix)
     TEST_SYMBOL("Mix_GetError", fake_error)
@@ -255,10 +310,6 @@ static void finish_channel(int channel) {
     audio_pump();
 }
 
-static void finish_audio_channel(int channel) {
-    finish_channel(TEST_SOUND_CHANNELS + channel);
-}
-
 static void test_sound_repeat_and_loop(void) {
     const int16_t pcm[] = {100, 200, 300, 400, 500};
     assert(s3eSoundChannelRegister(0, TEST_SOUND_END_CALLBACK, (void *)(uintptr_t)&end_callback,
@@ -309,80 +360,81 @@ static void test_sound_pause_status(void) {
     assert(s3eSoundChannelStop(2) == 0);
 }
 
-static void test_stream_repeat_contract(void) {
-    uint8_t wav[TEST_WAV_HEADER_SIZE + sizeof(int16_t)] = {0};
-    memcpy(wav, "RIFF", 4);
-    uint32_t riff_size = sizeof(wav) - 8;
-    write_le32(wav + 4, riff_size);
+static const uint8_t untagged_mpeg2[] = {0xFF, 0xF3, 0xC8, 0xC4, 0x00, 0x00};
 
-    assert(s3eAudioPlayFromBuffer(wav, sizeof(wav), 0) == 0);
-    assert(g_last_loops == -1);
-    assert(s3eAudioPlayFromBuffer(wav, sizeof(wav), 1) == 0);
-    assert(g_last_loops == 0);
-    assert(s3eAudioPlayFromBuffer(wav, sizeof(wav), 3) == 0);
-    assert(g_last_loops == 2);
+static void test_music_repeat_count(void) {
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 0) == 0);
+    assert(g_music_play_count == -1);
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 1) == 0);
+    assert(g_music_play_count == 1);
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 3) == 0);
+    assert(g_music_play_count == 3);
+    assert(s3eAudioStop() == 0);
+    assert(!g_music);
+}
+
+static void test_music_pause_and_volume(void) {
+    assert(s3eAudioSetInt(0, 128) == 0);
+    assert(s3eAudioGetInt(0) == 128);
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 1) == 0);
+    assert(g_music_volume == 64);
+    assert(s3eAudioGetInt(1) == 1);
+
     assert(s3eAudioPause() == 0);
-    assert(g_paused[TEST_SOUND_CHANNELS] == 1);
+    assert(g_music_paused);
     assert(s3eAudioGetInt(1) == 2);
     assert(s3eAudioResume() == 0);
-    assert(g_paused[TEST_SOUND_CHANNELS] == 0);
+    assert(!g_music_paused);
     assert(s3eAudioGetInt(1) == 1);
+
     assert(s3eAudioStop() == 0);
+    assert(s3eAudioGetInt(1) == 0);
 }
 
 static void test_music_file_playback(void) {
     assert(s3eAudioPlay("tests/s3e_audio_test.c", 1) == 0);
-    assert(g_channels[TEST_SOUND_CHANNELS] != NULL);
-    assert(g_last_loops == 0);
+    assert(memcmp(g_music_source, "#include", 8) == 0);
     assert(s3eAudioStop() == 0);
+    assert(s3eAudioPlay("tests/no-such-music.mp3", 1) == 1);
 }
 
-static void test_untagged_mpeg_music_gets_id3_tag(void) {
-    const uint8_t mpeg2_frame[] = {0xFF, 0xF3, 0xC8, 0xC4, 0x00, 0x00};
-    assert(s3eAudioPlayFromBuffer(mpeg2_frame, sizeof(mpeg2_frame), 1) == 0);
-    const struct test_chunk *chunk = g_channels[TEST_SOUND_CHANNELS];
-    assert(chunk != NULL);
-    assert(chunk->size == sizeof(mpeg2_frame) + 20);
-    assert(memcmp(chunk->bytes, "ID3\x04", 4) == 0);
-    assert(chunk->bytes[9] == 10);
-    assert(memcmp(chunk->bytes + 20, mpeg2_frame, sizeof(mpeg2_frame)) == 0);
+static void test_untagged_mpeg_music_is_loaded_as_mp3(void) {
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 1) == 0);
+    assert(g_music_type == TEST_MUSIC_TYPE_MP3);
+    assert(g_music_source != untagged_mpeg2);
+    assert(g_music_size == sizeof(untagged_mpeg2));
+    assert(memcmp(g_music_source, untagged_mpeg2, sizeof(untagged_mpeg2)) == 0);
 
     const uint8_t id3_tagged[] = {'I', 'D', '3', 3, 0, 0, 0, 0, 0, 0, 0xFF, 0xFB};
     assert(s3eAudioPlayFromBuffer(id3_tagged, sizeof(id3_tagged), 1) == 0);
-    chunk = g_channels[TEST_SOUND_CHANNELS];
-    assert(chunk->size == sizeof(id3_tagged));
-    assert(memcmp(chunk->bytes, id3_tagged, sizeof(id3_tagged)) == 0);
+    assert(g_music_type == TEST_MUSIC_TYPE_DETECT);
     assert(s3eAudioStop() == 0);
 }
 
-static void test_audio_channels_and_callbacks(void) {
-    uint8_t wav[TEST_WAV_HEADER_SIZE + sizeof(int16_t)] = {0};
-    memcpy(wav, "RIFF", 4);
-    write_le32(wav + 4, sizeof(wav) - 8);
-
-    assert(s3eAudioSetInt(4, 0) == 0);
-    assert(s3eAudioGetInt(5) == TEST_AUDIO_CHANNELS);
+static void test_music_stop_callback(void) {
     assert(s3eAudioRegister(TEST_AUDIO_STOP_CALLBACK, (void *)(uintptr_t)&audio_stop_callback,
                             NULL) == 0);
-    assert(s3eAudioPlayFromBuffer(wav, sizeof(wav), 0) == 0);
+    g_stopped_audio_channel = -1;
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 1) == 0);
+    audio_pump();
+    assert(g_audio_stop_calls == 0);
 
-    assert(s3eAudioSetInt(4, 1) == 0);
-    assert(s3eAudioGetInt(4) == 1);
-    assert(s3eAudioPlayFromBuffer(wav, sizeof(wav), 1) == 0);
-    assert(g_playing[TEST_SOUND_CHANNELS] == 1);
-    assert(g_playing[TEST_SOUND_CHANNELS + 1] == 1);
-    assert(s3eAudioSetInt(4, TEST_AUDIO_CHANNELS) == 1);
-
-    finish_audio_channel(1);
+    g_music_playing = 0;
+    audio_pump();
     assert(g_audio_stop_calls == 1);
-    assert(g_stopped_audio_channel == 1);
-    assert(g_playing[TEST_SOUND_CHANNELS] == 1);
+    assert(g_stopped_audio_channel == 0);
+    assert(!g_music);
 
-    assert(s3eAudioSetInt(4, 0) == 0);
-    assert(s3eAudioGetInt(1) == 1);
+    assert(s3eAudioPlayFromBuffer(untagged_mpeg2, sizeof(untagged_mpeg2), 0) == 0);
     assert(s3eAudioStop() == 0);
     assert(g_audio_stop_calls == 2);
-    assert(g_stopped_audio_channel == 0);
+}
+
+static void test_music_has_one_channel(void) {
+    assert(s3eAudioGetInt(5) == 1);
+    assert(s3eAudioSetInt(4, 0) == 0);
+    assert(s3eAudioSetInt(4, 1) == 1);
+    assert(s3eAudioGetInt(4) == 0);
 }
 
 static void test_stereo_generator_is_rejected(void) {
@@ -394,10 +446,12 @@ int main(void) {
     test_sound_repeat_and_loop();
     test_raw_pcm_and_explicit_stop();
     test_sound_pause_status();
-    test_stream_repeat_contract();
+    test_music_repeat_count();
+    test_music_pause_and_volume();
     test_music_file_playback();
-    test_untagged_mpeg_music_gets_id3_tag();
-    test_audio_channels_and_callbacks();
+    test_untagged_mpeg_music_is_loaded_as_mp3();
+    test_music_stop_callback();
+    test_music_has_one_channel();
     test_stereo_generator_is_rejected();
     audio_shutdown();
     puts("s3e audio tests passed");

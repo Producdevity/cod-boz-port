@@ -6,11 +6,11 @@ enum {
     SDL_INIT_AUDIO = 0x00000010u,
     AUDIO_S16LSB = 0x8010u,
     MIX_INIT_MP3 = 0x00000008u,
+    MIX_MUSIC_TYPE_DETECT = 0,
+    MIX_MUSIC_TYPE_MP3 = 6,
     MIX_MAX_VOLUME = 128,
     S3E_MAX_VOLUME = 256,
     SOUND_CHANNELS = 24,
-    AUDIO_CHANNELS = 2,
-    MIXER_CHANNELS = SOUND_CHANNELS + AUDIO_CHANNELS,
     AUDIO_STATUS_STOPPED = 0,
     AUDIO_STATUS_PLAYING = 1,
     AUDIO_STATUS_PAUSED = 2,
@@ -26,9 +26,6 @@ enum {
     SOUND_GENERATOR_CHUNK_SAMPLES = 4096,
     SOUND_GENERATOR_MAX_EXPANSION = 8,
     WAV_HEADER_BYTES = 44,
-    ID3_TAG_HEADER_BYTES = 10,
-    ID3_TAG_PADDING_BYTES = 10,
-    ID3_TAG_BYTES = ID3_TAG_HEADER_BYTES + ID3_TAG_PADDING_BYTES,
     S3E_CHANNEL_END_SAMPLE = 0,
     S3E_CHANNEL_GEN_AUDIO = 1,
     S3E_CHANNEL_STOP_AUDIO = 2,
@@ -108,6 +105,14 @@ struct sdl_mixer_api {
     int (*Volume)(int channel, int volume);
     void *(*LoadWAV_RW)(void *src, int freesrc);
     void (*FreeChunk)(void *chunk);
+    void *(*LoadMUSType_RW)(void *src, int type, int freesrc);
+    int (*PlayMusic)(void *music, int loops);
+    int (*PlayingMusic)(void);
+    int (*HaltMusic)(void);
+    void (*PauseMusic)(void);
+    void (*ResumeMusic)(void);
+    int (*VolumeMusic)(int volume);
+    void (*FreeMusic)(void *music);
     int (*QuerySpec)(int *frequency, uint16_t *format, int *channels);
     void (*SetPostMix)(void (*callback)(void *user_data, uint8_t *stream, int length),
                        void *user_data);
@@ -135,9 +140,9 @@ struct sound_slot {
     uint32_t loop_index;
 };
 
-struct audio_slot {
-    void *chunk;
-    atomic_int finished;
+struct audio_stream {
+    void *music;
+    uint8_t *data;
     int volume_s3e;
     int volume_mix;
     int paused;
@@ -148,16 +153,17 @@ static void *g_sdl_mixer;
 static struct sdl_audio_api g_sdl_audio;
 static struct sdl_mixer_api g_mixer;
 static struct sound_slot g_sound_slots[SOUND_CHANNELS];
-static struct audio_slot g_audio_slots[AUDIO_CHANNELS];
+static struct audio_stream g_audio_stream = {
+    .volume_s3e = S3E_MAX_VOLUME,
+    .volume_mix = MIX_MAX_VOLUME,
+};
 static struct sound_callback g_audio_callbacks[S3E_AUDIO_CALLBACK_COUNT];
 static int g_audio_tried;
 static int g_audio_ready;
-static int g_audio_channel;
 static int g_sound_volume_s3e = S3E_MAX_VOLUME;
 static int g_sound_volume_mix = MIX_MAX_VOLUME;
 static int g_sound_rate = SOUND_RATE_DEFAULT;
 static int g_mixer_mp3_ready;
-static int g_audio_slots_initialized;
 static int g_sound_slots_initialized;
 static audio_unit_callback_fn g_audio_unit_capture_callback;
 static audio_unit_callback_fn g_audio_unit_render_callback;
@@ -223,8 +229,8 @@ static int mix_volume_from_s3e(int value) {
     return clamp_volume_256(value) * MIX_MAX_VOLUME / S3E_MAX_VOLUME;
 }
 
-static int mixer_loops(uint32_t repeat) {
-    return repeat == 0 ? -1 : (int)repeat - 1;
+static int music_play_count(uint32_t repeat) {
+    return repeat == 0 ? -1 : (int)repeat;
 }
 
 static int mixed_sound_volume(const struct sound_slot *slot) {
@@ -233,14 +239,6 @@ static int mixed_sound_volume(const struct sound_slot *slot) {
 
 static int sound_channel_valid(int channel) {
     return channel >= 0 && channel < SOUND_CHANNELS;
-}
-
-static int audio_channel_valid(int channel) {
-    return channel >= 0 && channel < AUDIO_CHANNELS;
-}
-
-static int audio_mixer_channel(int channel) {
-    return SOUND_CHANNELS + channel;
 }
 
 static int16_t clamp_s16(int value) {
@@ -274,17 +272,6 @@ static void init_sound_slots(void) {
         g_sound_slots[channel].rate_scale = SOUND_RATE_SCALE_DEFAULT;
     }
     g_sound_slots_initialized = 1;
-}
-
-static void init_audio_slots(void) {
-    if (g_audio_slots_initialized) {
-        return;
-    }
-    for (int channel = 0; channel < AUDIO_CHANNELS; ++channel) {
-        g_audio_slots[channel].volume_s3e = S3E_MAX_VOLUME;
-        g_audio_slots[channel].volume_mix = MIX_MAX_VOLUME;
-    }
-    g_audio_slots_initialized = 1;
 }
 
 static int rate_from_scale(int scale) {
@@ -450,27 +437,19 @@ static void free_sound_slot(int channel) {
     slot->loop_index = 0;
 }
 
-static void free_audio_slot(int channel) {
-    if (!audio_channel_valid(channel)) {
-        return;
+static void free_audio_stream(void) {
+    if (g_audio_stream.music) {
+        g_mixer.FreeMusic(g_audio_stream.music);
     }
-    struct audio_slot *slot = &g_audio_slots[channel];
-    if (slot->chunk && g_mixer.FreeChunk) {
-        g_mixer.FreeChunk(slot->chunk);
-    }
-    slot->chunk = NULL;
-    atomic_store_explicit(&slot->finished, 0, memory_order_release);
-    slot->paused = 0;
+    free(g_audio_stream.data);
+    g_audio_stream.music = NULL;
+    g_audio_stream.data = NULL;
+    g_audio_stream.paused = 0;
 }
 
 static void mixer_channel_finished(int channel) {
     if (sound_channel_valid(channel)) {
         atomic_store_explicit(&g_sound_slots[channel].finished, 1, memory_order_release);
-        return;
-    }
-    int audio_channel = channel - SOUND_CHANNELS;
-    if (audio_channel_valid(audio_channel)) {
-        atomic_store_explicit(&g_audio_slots[audio_channel].finished, 1, memory_order_release);
     }
 }
 
@@ -596,6 +575,14 @@ static int audio_open(void) {
     ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.Volume, "Mix_Volume");
     ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.LoadWAV_RW, "Mix_LoadWAV_RW");
     ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.FreeChunk, "Mix_FreeChunk");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.LoadMUSType_RW, "Mix_LoadMUSType_RW");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.PlayMusic, "Mix_PlayMusic");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.PlayingMusic, "Mix_PlayingMusic");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.HaltMusic, "Mix_HaltMusic");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.PauseMusic, "Mix_PauseMusic");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.ResumeMusic, "Mix_ResumeMusic");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.VolumeMusic, "Mix_VolumeMusic");
+    ok &= load_symbol(g_sdl_mixer, (void **)&g_mixer.FreeMusic, "Mix_FreeMusic");
     load_optional_symbol(g_sdl_mixer, (void **)&g_mixer.QuerySpec, "Mix_QuerySpec");
     load_optional_symbol(g_sdl_mixer, (void **)&g_mixer.SetPostMix, "Mix_SetPostMix");
     load_optional_symbol(g_sdl_mixer, (void **)&g_mixer.GetError, "Mix_GetError");
@@ -616,20 +603,17 @@ static int audio_open(void) {
         return 0;
     }
 
-    if (g_mixer.AllocateChannels(MIXER_CHANNELS) != MIXER_CHANNELS) {
+    if (g_mixer.AllocateChannels(SOUND_CHANNELS) != SOUND_CHANNELS) {
         fprintf(stderr, "[audio] SDL mixer channel allocation failed\n");
         g_mixer.CloseAudio();
         return 0;
     }
     g_mixer.ChannelFinished(mixer_channel_finished);
-    init_audio_slots();
     init_sound_slots();
     for (int channel = 0; channel < SOUND_CHANNELS; ++channel) {
         g_mixer.Volume(channel, mixed_sound_volume(&g_sound_slots[channel]));
     }
-    for (int channel = 0; channel < AUDIO_CHANNELS; ++channel) {
-        g_mixer.Volume(audio_mixer_channel(channel), g_audio_slots[channel].volume_mix);
-    }
+    g_mixer.VolumeMusic(g_audio_stream.volume_mix);
     if (!g_mixer_mp3_ready) {
         fprintf(stderr, "[audio] MP3 decoder not reported by SDL2_mixer\n");
     }
@@ -637,39 +621,26 @@ static int audio_open(void) {
     return 1;
 }
 
-static void notify_audio_stopped(int channel) {
-    int32_t system_data = channel;
-    invoke_callback(&g_audio_callbacks[S3E_AUDIO_STOP], &system_data);
+static void notify_audio_stopped(void) {
+    int32_t channel = 0;
+    invoke_callback(&g_audio_callbacks[S3E_AUDIO_STOP], &channel);
 }
 
-static void stop_audio_channel(int channel, int notify) {
-    struct audio_slot *slot = &g_audio_slots[channel];
-    int had_audio = slot->chunk != NULL;
-    if (g_audio_ready && had_audio) {
-        g_mixer.HaltChannel(audio_mixer_channel(channel));
+static void stop_audio(int notify) {
+    if (!g_audio_stream.music) {
+        return;
     }
-    free_audio_slot(channel);
-    if (notify && had_audio) {
-        notify_audio_stopped(channel);
+    g_mixer.HaltMusic();
+    free_audio_stream();
+    if (notify) {
+        notify_audio_stopped();
     }
 }
 
 static void service_finished_audio(void) {
-    if (!g_audio_ready) {
-        return;
-    }
-    for (int channel = 0; channel < AUDIO_CHANNELS; ++channel) {
-        struct audio_slot *slot = &g_audio_slots[channel];
-        if (!slot->chunk) {
-            continue;
-        }
-        int mixer_channel = audio_mixer_channel(channel);
-        if (!atomic_load_explicit(&slot->finished, memory_order_acquire) &&
-            g_mixer.Playing(mixer_channel) != 0) {
-            continue;
-        }
-        free_audio_slot(channel);
-        notify_audio_stopped(channel);
+    if (g_audio_stream.music && !g_mixer.PlayingMusic()) {
+        free_audio_stream();
+        notify_audio_stopped();
     }
 }
 
@@ -883,64 +854,31 @@ static uint8_t *read_audio_file(const char *path, uint32_t *out_size) {
     return data;
 }
 
-static int is_untagged_mpeg_audio(const uint8_t *data, uint32_t size) {
-    return size >= 2 && data[0] == 0xFF && (data[1] & 0xE0) == 0xE0;
+/* SDL_mixer 2.0.4 does not detect MPEG-2 files that have no ID3 tag. */
+static int music_type(const uint8_t *data, uint32_t size) {
+    int starts_with_mpeg_frame = size >= 2 && data[0] == 0xFF && (data[1] & 0xE0) == 0xE0;
+    return starts_with_mpeg_frame ? MIX_MUSIC_TYPE_MP3 : MIX_MUSIC_TYPE_DETECT;
 }
 
-/* SDL_mixer 2.0.4 rejects untagged MPEG-2 MP3; the padding avoids an mpg123 warning. */
-static uint8_t *tag_mpeg_audio(const uint8_t *data, uint32_t size, uint32_t *tagged_size) {
-    if (size > INT32_MAX - ID3_TAG_BYTES) {
-        return NULL;
-    }
-    uint8_t *tagged = calloc(1, (size_t)size + ID3_TAG_BYTES);
-    if (!tagged) {
-        return NULL;
-    }
-    memcpy(tagged, "ID3\x04", 4);
-    tagged[ID3_TAG_HEADER_BYTES - 1] = ID3_TAG_PADDING_BYTES;
-    memcpy(tagged + ID3_TAG_BYTES, data, size);
-    *tagged_size = size + ID3_TAG_BYTES;
-    return tagged;
-}
+/* Takes ownership of data, which SDL_mixer reads until the music is freed. */
+static int play_audio_stream(uint8_t *data, uint32_t size, uint32_t repeat) {
+    stop_audio(1);
+    g_audio_stream.data = data;
 
-static int play_audio_buffer(const void *buffer, uint32_t size, uint32_t repeat) {
-    if (!buffer || size == 0 || size > INT32_MAX) {
+    void *source = g_sdl_audio.RWFromConstMem(data, (int)size);
+    if (source) {
+        g_audio_stream.music = g_mixer.LoadMUSType_RW(source, music_type(data, size), 1);
+    }
+    if (!g_audio_stream.music) {
+        fprintf(stderr, "[audio] stream load failed: %s\n", mixer_error());
+        free_audio_stream();
         return 1;
     }
 
-    uint8_t *tagged = NULL;
-    if (is_untagged_mpeg_audio(buffer, size)) {
-        tagged = tag_mpeg_audio(buffer, size, &size);
-        if (!tagged) {
-            return 1;
-        }
-        buffer = tagged;
-    }
-
-    void *rw = g_sdl_audio.RWFromConstMem(buffer, (int)size);
-    if (!rw) {
-        free(tagged);
-        return 1;
-    }
-
-    int channel = g_audio_channel;
-    stop_audio_channel(channel, 1);
-    void *chunk = g_mixer.LoadWAV_RW(rw, 1);
-    free(tagged);
-    if (!chunk) {
-        fprintf(stderr, "[audio] stream load failed on channel %d: %s\n", channel, mixer_error());
-        return 1;
-    }
-
-    struct audio_slot *slot = &g_audio_slots[channel];
-    int mixer_channel = audio_mixer_channel(channel);
-    slot->chunk = chunk;
-    atomic_store_explicit(&slot->finished, 0, memory_order_release);
-    slot->paused = 0;
-    g_mixer.Volume(mixer_channel, slot->volume_mix);
-    if (g_mixer.PlayChannelTimed(mixer_channel, chunk, mixer_loops(repeat), -1) < 0) {
-        fprintf(stderr, "[audio] stream play failed on channel %d: %s\n", channel, mixer_error());
-        free_audio_slot(channel);
+    g_mixer.VolumeMusic(g_audio_stream.volume_mix);
+    if (g_mixer.PlayMusic(g_audio_stream.music, music_play_count(repeat)) != 0) {
+        fprintf(stderr, "[audio] stream play failed: %s\n", mixer_error());
+        free_audio_stream();
         return 1;
     }
     return 0;
@@ -948,9 +886,7 @@ static int play_audio_buffer(const void *buffer, uint32_t size, uint32_t repeat)
 
 void audio_shutdown(void) {
     audio_unit_backend_shutdown();
-    for (int channel = 0; channel < AUDIO_CHANNELS; ++channel) {
-        stop_audio_channel(channel, 0);
-    }
+    stop_audio(0);
     memset(g_audio_callbacks, 0, sizeof(g_audio_callbacks));
     for (int channel = 0; channel < SOUND_CHANNELS; ++channel) {
         if (g_audio_ready && g_mixer.HaltChannel) {
@@ -981,8 +917,8 @@ void audio_shutdown(void) {
     g_audio_ready = 0;
     g_audio_tried = 0;
     g_mixer_mp3_ready = 0;
-    g_audio_channel = 0;
-    g_audio_slots_initialized = 0;
+    g_audio_stream.volume_s3e = S3E_MAX_VOLUME;
+    g_audio_stream.volume_mix = MIX_MAX_VOLUME;
     g_sound_slots_initialized = 0;
     g_audio_pumping = 0;
 }
@@ -992,39 +928,33 @@ int32_t s3eAudioIsPlaying(void) {
 }
 
 int32_t s3eAudioSetInt(uint32_t key, int32_t value) {
-    init_audio_slots();
     if (key == 0) {
-        struct audio_slot *slot = &g_audio_slots[g_audio_channel];
-        slot->volume_s3e = clamp_volume_256(value);
-        slot->volume_mix = mix_volume_from_s3e(slot->volume_s3e);
+        g_audio_stream.volume_s3e = clamp_volume_256(value);
+        g_audio_stream.volume_mix = mix_volume_from_s3e(g_audio_stream.volume_s3e);
         if (audio_open()) {
-            g_mixer.Volume(audio_mixer_channel(g_audio_channel), slot->volume_mix);
+            g_mixer.VolumeMusic(g_audio_stream.volume_mix);
         }
         return 0;
     }
-    if (key == 4 && audio_channel_valid(value)) {
-        g_audio_channel = value;
+    if (key == 4 && value == 0) {
         return 0;
     }
     return 1;
 }
 
 int32_t s3eAudioGetInt(uint32_t key) {
-    init_audio_slots();
-    struct audio_slot *slot = &g_audio_slots[g_audio_channel];
     switch (key) {
     case 0:
-        return slot->volume_s3e;
+        return g_audio_stream.volume_s3e;
     case 1:
-        if (!audio_open() || !slot->chunk ||
-            !g_mixer.Playing(audio_mixer_channel(g_audio_channel))) {
+        if (!g_audio_stream.music || !g_mixer.PlayingMusic()) {
             return AUDIO_STATUS_STOPPED;
         }
-        return slot->paused ? AUDIO_STATUS_PAUSED : AUDIO_STATUS_PLAYING;
+        return g_audio_stream.paused ? AUDIO_STATUS_PAUSED : AUDIO_STATUS_PLAYING;
     case 4:
-        return g_audio_channel;
+        return 0;
     case 5:
-        return AUDIO_CHANNELS;
+        return 1;
     case 6:
     case 9:
         return audio_open() ? 1 : 0;
@@ -1050,47 +980,42 @@ int32_t s3eAudioPlay(const char *filename, uint32_t repeat) {
         fprintf(stderr, "[audio] stream read failed: %s\n", path);
         return 1;
     }
-    int channel = g_audio_channel;
-    int32_t result = play_audio_buffer(data, size, repeat);
-    free(data);
+    int32_t result = play_audio_stream(data, size, repeat);
     if (result == 0) {
-        fprintf(stderr, "[audio] stream channel=%d repeat=%u file=%s\n", channel, repeat, filename);
+        fprintf(stderr, "[audio] stream repeat=%u file=%s\n", repeat, filename);
     }
     return result;
 }
 
 int32_t s3eAudioPlayFromBuffer(const void *buffer, uint32_t size, uint32_t repeat) {
-    if (!audio_open()) {
+    if (!buffer || size == 0 || size > INT32_MAX || !audio_open()) {
         return 1;
     }
-    return play_audio_buffer(buffer, size, repeat);
+    uint8_t *data = malloc(size);
+    if (!data) {
+        return 1;
+    }
+    memcpy(data, buffer, size);
+    return play_audio_stream(data, size, repeat);
 }
 
 int32_t s3eAudioStop(void) {
-    if (audio_open()) {
-        stop_audio_channel(g_audio_channel, 1);
-    }
+    stop_audio(1);
     return 0;
 }
 
 int32_t s3eAudioPause(void) {
-    if (audio_open()) {
-        struct audio_slot *slot = &g_audio_slots[g_audio_channel];
-        if (slot->chunk) {
-            g_mixer.Pause(audio_mixer_channel(g_audio_channel));
-            slot->paused = 1;
-        }
+    if (g_audio_stream.music) {
+        g_mixer.PauseMusic();
+        g_audio_stream.paused = 1;
     }
     return 0;
 }
 
 int32_t s3eAudioResume(void) {
-    if (audio_open()) {
-        struct audio_slot *slot = &g_audio_slots[g_audio_channel];
-        if (slot->chunk) {
-            g_mixer.Resume(audio_mixer_channel(g_audio_channel));
-            slot->paused = 0;
-        }
+    if (g_audio_stream.music) {
+        g_mixer.ResumeMusic();
+        g_audio_stream.paused = 0;
     }
     return 0;
 }
