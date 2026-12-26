@@ -29,7 +29,9 @@ HOST_TESTS := \
   $(BUILD_DIR)/tests/s3e_audio_unit_test \
   $(BUILD_DIR)/tests/s3e_input_test \
   $(BUILD_DIR)/tests/codboz_game_patches_test
-ARM_TESTS := $(BUILD_DIR)/tests/codboz_frame_interpolation_test
+ARM_TESTS := \
+  $(BUILD_DIR)/tests/codboz_frame_interpolation_test \
+  $(BUILD_DIR)/tests/codboz_rank_popup_test
 CFLAGS ?= -O2 -g
 SPO_DIR ?= third_party/sbc-port-overlay
 PORT_RELEASE := 0.1.8
@@ -50,6 +52,7 @@ LOADER_SRC := \
   src/codboz_frame_interpolation.c \
   src/codboz_game_patches.c \
   src/codboz_overlay.c \
+  src/codboz_rank_popup.c \
   src/main.c \
   src/s3e_config.c \
   src/s3e_audio.c \
@@ -235,6 +238,13 @@ $(BUILD_DIR)/tests/codboz_frame_interpolation_test: \
 	mkdir -p $(dir $@)
 	$(ARM_CC) $(PROJECT_CPPFLAGS) $(CFLAGS) $(PROJECT_CFLAGS) $(TARGET_CFLAGS) \
 	  -o $@ tests/codboz_frame_interpolation_test.c src/codboz_frame_interpolation.c -lm
+
+$(BUILD_DIR)/tests/codboz_rank_popup_test: \
+    tests/codboz_rank_popup_test.c src/codboz_rank_popup.c \
+    include/codboz_rank_popup.h include/s3e_host_internal.h include/s3e_image.h | $(BUILD_DIR)
+	mkdir -p $(dir $@)
+	$(ARM_CC) $(PROJECT_CPPFLAGS) $(CFLAGS) $(PROJECT_CFLAGS) $(TARGET_CFLAGS) \
+	  -o $@ tests/codboz_rank_popup_test.c src/codboz_rank_popup.c
 
 test-host: $(HOST_TESTS)
 	@set -e; for test in $(HOST_TESTS); do "$$test"; done
