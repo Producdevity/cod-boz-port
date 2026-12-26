@@ -579,6 +579,19 @@ static void test_cursor_position_precedes_press(void) {
     assert(g_pointer_events.y[0] == g_pointer_events.y[1]);
 }
 
+static void test_letter_key_names(void) {
+    char name[32];
+    memset(name, 'x', sizeof(name));
+    assert(s3eKeyboardGetDisplayName(name, 23, 1) == 0);
+    assert(strcmp(name, "A") == 0);
+    assert(s3eKeyboardGetDisplayName(name, 48, 1) == 0);
+    assert(strcmp(name, "Z") == 0);
+
+    assert(s3eKeyboardGetDisplayName(name, 22, 1) == 1);
+    assert(s3eKeyboardGetDisplayName(name, 49, 1) == 1);
+    assert(strcmp(name, "Z") == 0);
+}
+
 int main(void) {
     test_skips_unmapped_joysticks();
     test_retries_controller_discovery();
@@ -591,6 +604,7 @@ int main(void) {
     test_cursor_mode_releases_and_reacquires_held_action();
     test_touchpad_initial_position_precedes_press();
     test_cursor_position_precedes_press();
+    test_letter_key_names();
     reset_input();
     input_shutdown();
     puts("s3e_input_test: ok");

@@ -432,7 +432,7 @@ int32_t s3eKeyboardGetState(uint32_t key);
 int32_t s3eKeyboardAnyKey(void);
 int32_t s3eKeyboardGetInt(uint32_t key);
 int32_t s3eKeyboardSetInt(uint32_t key, int32_t value);
-const char *s3eKeyboardGetDisplayName(uint32_t key);
+int32_t s3eKeyboardGetDisplayName(char *name, uint32_t key, int32_t terminate);
 void s3eKeyboardClearState(void);
 
 int32_t s3ePointerRegister(uint32_t id, void *callback, void *user_data);

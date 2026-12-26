@@ -57,17 +57,14 @@ enum {
 };
 
 enum {
-    BINDING_KEY_SHOOT = 8,
     BINDING_KEY_CHANGE_WEAPON = 14,
     BINDING_KEY_CROUCH_PRONE = 48,
     BINDING_KEY_RELOAD = 40,
     BINDING_KEY_MELEE = 44,
     BINDING_KEY_ALTERNATE_FIRE = 18,
-    BINDING_KEY_AIM = 100,
     BINDING_KEY_THROW_GRENADE = 29,
     BINDING_KEY_TACTICAL_GRENADE = 42,
     BINDING_KEY_ACTION_SPRINT = 28,
-    BINDING_KEY_TOGGLE_FREE_MODE = 39,
     XPERIA_KEY_ALTERNATE_FIRE = 9,
     XPERIA_KEY_TACTICAL_GRENADE = 10,
     XPERIA_KEY_CHANGE_WEAPON = 11,
@@ -79,6 +76,8 @@ enum {
     XPERIA_KEY_THROW_GRENADE = 90,
     XPERIA_KEY_RELOAD = 126,
     XPERIA_KEY_PAUSE = 72,
+    S3E_KEY_A = 23,
+    S3E_KEY_Z = 48,
     S3E_KEY_ABS_GAME_A = 200,
     S3E_KEY_ABS_GAME_B = 201,
     S3E_KEY_ABS_GAME_C = 202,
@@ -915,77 +914,15 @@ int32_t s3eKeyboardSetInt(uint32_t key, int32_t value) {
     return 0;
 }
 
-const char *s3eKeyboardGetDisplayName(uint32_t key) {
-    switch (key) {
-    case BINDING_KEY_SHOOT:
-        return "BindingShoot";
-    case BINDING_KEY_CHANGE_WEAPON:
-        return "BindingChangeWeapon";
-    case BINDING_KEY_CROUCH_PRONE:
-        return "BindingCrouchProne";
-    case BINDING_KEY_RELOAD:
-        return "BindingReload";
-    case BINDING_KEY_MELEE:
-        return "BindingMelee";
-    case BINDING_KEY_ALTERNATE_FIRE:
-        return "BindingAlternateFire";
-    case BINDING_KEY_AIM:
-        return "BindingAim";
-    case BINDING_KEY_THROW_GRENADE:
-        return "BindingThrowGrenade";
-    case BINDING_KEY_TACTICAL_GRENADE:
-        return "BindingTacticalGrenade";
-    case BINDING_KEY_ACTION_SPRINT:
-        return "BindingActionSprint";
-    case BINDING_KEY_TOGGLE_FREE_MODE:
-        return "BindingToggleFreeMode";
-    case XPERIA_KEY_ALTERNATE_FIRE:
-        return "XperiaAlternateFire";
-    case XPERIA_KEY_TACTICAL_GRENADE:
-        return "XperiaTacticalGrenade";
-    case XPERIA_KEY_CHANGE_WEAPON:
-        return "XperiaChangeWeapon";
-    case XPERIA_KEY_CROUCH_PRONE:
-        return "XperiaCrouchProne";
-    case XPERIA_KEY_AIM:
-        return "XperiaAim";
-    case XPERIA_KEY_SHOOT:
-        return "XperiaShoot";
-    case XPERIA_KEY_ACTION_SPRINT:
-        return "XperiaActionSprint";
-    case XPERIA_KEY_MELEE:
-        return "XperiaMelee";
-    case XPERIA_KEY_THROW_GRENADE:
-        return "XperiaThrowGrenade";
-    case XPERIA_KEY_RELOAD:
-        return "XperiaReload";
-    case XPERIA_KEY_PAUSE:
-        return "XperiaPause";
-    case S3E_KEY_ABS_GAME_A:
-        return "KeyAbsGameA";
-    case S3E_KEY_ABS_GAME_B:
-        return "KeyAbsGameB";
-    case S3E_KEY_ABS_GAME_C:
-        return "KeyAbsGameC";
-    case S3E_KEY_ABS_GAME_D:
-        return "KeyAbsGameD";
-    case S3E_KEY_ABS_UP:
-        return "KeyAbsUp";
-    case S3E_KEY_ABS_DOWN:
-        return "KeyAbsDown";
-    case S3E_KEY_ABS_LEFT:
-        return "KeyAbsLeft";
-    case S3E_KEY_ABS_RIGHT:
-        return "KeyAbsRight";
-    case S3E_KEY_ABS_OK:
-        return "KeyAbsOk";
-    case S3E_KEY_ABS_ASK:
-        return "KeyAbsASK";
-    case S3E_KEY_ABS_BSK:
-        return "KeyAbsBSK";
-    default:
-        return "";
+int32_t s3eKeyboardGetDisplayName(char *name, uint32_t key, int32_t terminate) {
+    if (!name || key < S3E_KEY_A || key > S3E_KEY_Z) {
+        return 1;
     }
+    name[0] = (char)('A' + (key - S3E_KEY_A));
+    if (terminate) {
+        name[1] = '\0';
+    }
+    return 0;
 }
 
 void s3eKeyboardClearState(void) {
