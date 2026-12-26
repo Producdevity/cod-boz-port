@@ -1,4 +1,5 @@
 #include "codboz_frame_interpolation.h"
+#include "codboz_game_patches.h"
 #include "codboz_version.h"
 #include "s3e_host.h"
 #include "s3e_image.h"
@@ -283,8 +284,8 @@ int main(int argc, char **argv) {
         s3e_image_free(&image);
         return 1;
     }
-    if (!codboz_install_frame_interpolation(&loaded)) {
-        fprintf(stderr, "unsupported game executable: unable to install frame interpolation\n");
+    if (!codboz_apply_game_patches(&loaded) || !codboz_install_frame_interpolation(&loaded)) {
+        fprintf(stderr, "unsupported game executable\n");
         s3e_loaded_image_unmap(&loaded);
         s3e_host_shutdown();
         s3e_image_free(&image);

@@ -27,7 +27,8 @@ HOST_TESTS := \
   $(BUILD_DIR)/tests/device_id_test \
   $(BUILD_DIR)/tests/s3e_audio_test \
   $(BUILD_DIR)/tests/s3e_audio_unit_test \
-  $(BUILD_DIR)/tests/s3e_input_test
+  $(BUILD_DIR)/tests/s3e_input_test \
+  $(BUILD_DIR)/tests/codboz_game_patches_test
 ARM_TESTS := $(BUILD_DIR)/tests/codboz_frame_interpolation_test
 CFLAGS ?= -O2 -g
 SPO_DIR ?= third_party/sbc-port-overlay
@@ -47,6 +48,7 @@ SHELL_FILES := $(shell find scripts packaging tests -type f -name '*.sh' | sort)
 LOADER_SRC := \
   src/codboz_assets.c \
   src/codboz_frame_interpolation.c \
+  src/codboz_game_patches.c \
   src/codboz_overlay.c \
   src/main.c \
   src/s3e_config.c \
@@ -217,6 +219,14 @@ $(BUILD_DIR)/tests/s3e_input_test: tests/s3e_input_test.c src/s3e_input.c includ
 	$(HOST_CC) $(PROJECT_CPPFLAGS) -Ddlsym=s3e_input_test_dlsym \
 	  -Ddlclose=s3e_input_test_dlclose $(HOST_TEST_CFLAGS) $(PROJECT_CFLAGS) \
 	  -o $@ tests/s3e_input_test.c src/s3e_input.c $(HOST_TEST_LDFLAGS)
+
+$(BUILD_DIR)/tests/codboz_game_patches_test: tests/codboz_game_patches_test.c \
+                                              src/codboz_game_patches.c \
+                                              include/codboz_game_patches.h \
+                                              include/s3e_image.h | $(BUILD_DIR)
+	mkdir -p $(dir $@)
+	$(HOST_CC) $(PROJECT_CPPFLAGS) $(HOST_TEST_CFLAGS) $(PROJECT_CFLAGS) \
+	  -o $@ tests/codboz_game_patches_test.c src/codboz_game_patches.c $(HOST_TEST_LDFLAGS)
 
 $(BUILD_DIR)/tests/codboz_frame_interpolation_test: \
     tests/codboz_frame_interpolation_test.c src/codboz_frame_interpolation.c \
