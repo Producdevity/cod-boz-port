@@ -16,3 +16,9 @@ indent_style = tab
 [*.{sh,md,yml,yaml,txt}]
 indent_style = space
 indent_size = 2
+
+[{*.sh,codboz_setup}]
+indent_style = space
+indent_size = 2
+space_redirects = true
+switch_case_indent = true

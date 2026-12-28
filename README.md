@@ -60,6 +60,9 @@ make check
 make test-host-sanitize
 ```
 
+Install [pre-commit](https://pre-commit.com) and run `pre-commit install` once. It formats and lints each commit;
+`pre-commit run --all-files` checks the whole repository.
+
 ## Multiplayer
 
 Local Wi-Fi works without a server. Play Online uses `config.txt` in the port directory:
