@@ -163,7 +163,7 @@ for required in "${files[@]}"; do
     exit 1
   fi
 done
-ssh "$host" 'sh -s' -- "$target_root" "$portdir" <<'REMOTE_CHECK'
+ssh "$host" 'sh -s' -- "$target_root" "$portdir" << 'REMOTE_CHECK'
 set -e
 root="$1"
 portdir="$2"
@@ -178,7 +178,7 @@ fi
 REMOTE_CHECK
 
 printf 'Deploying COD BOZ to %s:%s\n' "$host" "$gamedir"
-ssh "$host" 'sh -s' -- "$gamedir" <<'REMOTE_MKDIR'
+ssh "$host" 'sh -s' -- "$gamedir" << 'REMOTE_MKDIR'
 set -e
 gamedir="$1"
 mkdir -p "$gamedir" "$gamedir/apk" "$gamedir/assets" "$gamedir/licenses"
@@ -195,7 +195,7 @@ scp "$package_dir/cover.jpg" "$host:$gamedir/cover.jpg.tmp"
 scp "$package_dir/screenshot.jpg" "$host:$gamedir/screenshot.jpg.tmp"
 scp "$payload/licenses/"*.txt "$host:$gamedir/licenses/"
 
-ssh "$host" 'sh -s' -- "$gamedir" "$portdir" <<'REMOTE_INSTALL'
+ssh "$host" 'sh -s' -- "$gamedir" "$portdir" << 'REMOTE_INSTALL'
 set -e
 gamedir="$1"
 portdir="$2"

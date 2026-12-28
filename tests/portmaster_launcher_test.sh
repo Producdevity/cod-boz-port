@@ -13,7 +13,7 @@ game_dir="$storage/ports/codboz"
 mkdir -p "$control_dir/utils" "$game_dir/assets"
 
 printf 'directory=%q\n' "${storage#/}" > "$control_dir/control.txt"
-cat >> "$control_dir/control.txt" <<'CONTROL'
+cat >> "$control_dir/control.txt" << 'CONTROL'
 GPTOKEYB2=true
 get_controls() { :; }
 pm_platform_helper() { :; }
@@ -21,24 +21,24 @@ sleep() { :; }
 pm_message() { [ -z "${MESSAGE_RESULT:-}" ] || printf 'message\n' >> "$MESSAGE_RESULT"; }
 pm_finish() { [ -z "${FINISH_RESULT:-}" ] || printf 'finish\n' >> "$FINISH_RESULT"; }
 CONTROL
-cat > "$control_dir/utils/patcher.txt" <<'PATCHER'
+cat > "$control_dir/utils/patcher.txt" << 'PATCHER'
 printf '%s\n' "$PATCHER_FILE" > "$PATCHER_RESULT"
 PATCHER
 
 cp packaging/ports/codboz/codboz/config.defaults.txt "$game_dir/config.defaults.txt"
 printf 'test\n' > "$game_dir/VERSION"
-cat > "$game_dir/codboz_setup" <<'SETUP'
+cat > "$game_dir/codboz_setup" << 'SETUP'
 #!/bin/sh
 exit 0
 SETUP
-cat > "$game_dir/codboz.armhf" <<'LOADER'
+cat > "$game_dir/codboz.armhf" << 'LOADER'
 #!/bin/sh
 printf '%s\n' "$SDL_GAMECONTROLLERCONFIG" "$@" > "$LOADER_RESULT"
 LOADER
 : > "$game_dir/codboz_apk_extract"
 
 run_launcher() {
-  XDG_DATA_HOME="$xdg_data" bash packaging/ports/codboz/CODBOZ.sh >/dev/null 2>&1
+  XDG_DATA_HOME="$xdg_data" bash packaging/ports/codboz/CODBOZ.sh > /dev/null 2>&1
 }
 
 patcher_result="$test_root/patcher.txt"

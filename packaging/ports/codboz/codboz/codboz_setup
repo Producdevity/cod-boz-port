@@ -35,14 +35,14 @@ while read -r name sha256; do
     echo "$name failed its checksum and was removed."
   fi
   echo "Downloading $name..."
-  if command -v wget >/dev/null; then
+  if command -v wget > /dev/null; then
     wget -q -O "assets/$name.part" "${cdn%/}/$name"
   else
     curl -fsSL -o "assets/$name.part" "${cdn%/}/$name"
   fi || fail "Could not download $name. Connect to Wi-Fi or copy it to ports/codboz/apk/, then launch again."
   sha256_ok "assets/$name.part" "$sha256" || fail "$name failed its checksum. Launch again to retry."
   mv "assets/$name.part" "assets/$name"
-done <<'ARCHIVES'
+done << 'ARCHIVES'
 blackops_etc.dz 670cefce1951f1fb710d9c9d00d6103f4b81379c414885057af450a897baaedc
 blackops_gles1.dz 60846cf7a121ebaa200be82bd6811adcec44c607414b41086a6ffa1bd339b12c
 ARCHIVES
