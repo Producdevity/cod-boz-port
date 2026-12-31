@@ -30,6 +30,7 @@ HOST_TESTS := \
   $(BUILD_DIR)/tests/s3e_input_test \
   $(BUILD_DIR)/tests/codboz_game_patches_test
 ARM_TESTS := \
+  $(BUILD_DIR)/tests/codboz_crossplay_test \
   $(BUILD_DIR)/tests/codboz_frame_interpolation_test \
   $(BUILD_DIR)/tests/codboz_rank_popup_test
 CFLAGS ?= -O2 -g
@@ -49,6 +50,7 @@ SHELL_FILES := $(shell find scripts packaging tests -type f -name '*.sh' | sort)
 
 LOADER_SRC := \
   src/codboz_assets.c \
+  src/codboz_crossplay.c \
   src/codboz_frame_interpolation.c \
   src/codboz_game_patches.c \
   src/codboz_overlay.c \
@@ -230,6 +232,13 @@ $(BUILD_DIR)/tests/codboz_game_patches_test: tests/codboz_game_patches_test.c \
 	mkdir -p $(dir $@)
 	$(HOST_CC) $(PROJECT_CPPFLAGS) $(HOST_TEST_CFLAGS) $(PROJECT_CFLAGS) \
 	  -o $@ tests/codboz_game_patches_test.c src/codboz_game_patches.c $(HOST_TEST_LDFLAGS)
+
+$(BUILD_DIR)/tests/codboz_crossplay_test: \
+    tests/codboz_crossplay_test.c src/codboz_crossplay.c \
+    include/codboz_crossplay.h include/s3e_host_internal.h include/s3e_image.h | $(BUILD_DIR)
+	mkdir -p $(dir $@)
+	$(ARM_CC) $(PROJECT_CPPFLAGS) $(CFLAGS) $(PROJECT_CFLAGS) $(TARGET_CFLAGS) \
+	  -o $@ tests/codboz_crossplay_test.c src/codboz_crossplay.c
 
 $(BUILD_DIR)/tests/codboz_frame_interpolation_test: \
     tests/codboz_frame_interpolation_test.c src/codboz_frame_interpolation.c \

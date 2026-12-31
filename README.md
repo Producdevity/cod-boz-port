@@ -75,8 +75,8 @@ player_name=JeKaleVader
 
 | Setting | Value |
 | ------- | ----- |
-| `multiplayer_server` | Server for Play Online. The default is also used by the PS Vita port, so you can play with Vita players. Everyone in a match must use the same server. Leave it empty to turn Play Online off. |
-| `voice_chat` | `1` plays the voices of other players and records yours if the device has a microphone. Most Linux handhelds need a supported USB microphone or audio adapter for that. `0` turns both off. |
+| `multiplayer_server` | Server for Play Online. The default is also used by the PS Vita port and by Android and iOS players, so you can play with them. Everyone in a match must use the same server. Leave it empty to turn Play Online off. |
+| `voice_chat` | `1` plays the voices of other players and records yours if the device has a microphone. Most Linux handhelds need a supported USB microphone or audio adapter for that. `0` turns both off. It does not work with iOS players. |
 | `player_name` | Up to 13 letters, numbers, spaces, hyphens, underscores or periods. |
 
 Updates keep your `config.txt`.
