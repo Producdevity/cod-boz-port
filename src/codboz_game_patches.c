@@ -13,10 +13,19 @@ struct game_patch {
 };
 
 #define CMP_R4_IMMEDIATE(value) {(value), 0x2c}
+#define MOVS_R3_IMMEDIATE(value) {(value), 0x23}
 
-/* The loopback queue holds 64 buffers. The game wraps its write index after 64 instead of 63 and
- * then writes through whatever follows the queue in memory. */
+/* The game sends its statistics as event type 2 after each login. The server at boz-online.xubi.org
+ * reads the platform from bits 6-7 of the type and the revision of the online patches from bits
+ * 0-5. Increase the revision when a change affects other players. */
+enum {
+    ONLINE_PLATFORM_ANDROID = 3,
+    ONLINE_REVISION = 1,
+};
+
 static const struct game_patch GAME_PATCHES[] = {
+    /* The loopback queue holds 64 buffers. The game wraps its write index after 64 instead of 63
+     * and then writes through whatever follows the queue in memory. */
     {
         .name = "loopback queue: wrap the write index when the buffer is full",
         .offset = 0xd2922,
@@ -28,6 +37,21 @@ static const struct game_patch GAME_PATCHES[] = {
         .offset = 0xd293e,
         .original = CMP_R4_IMMEDIATE(64),
         .replacement = CMP_R4_IMMEDIATE(63),
+    },
+    /* On Android each device announces the Dead Ops items that its own player picks up. On iOS the
+     * host announces them for everyone, so iOS guests of an Android host collected nothing. Only
+     * the first announcement of an item counts. */
+    {
+        .name = "Dead Ops: announce the items of every player as the host",
+        .offset = 0x15113a,
+        .original = {0x43, 0xd0},    /* BEQ past the host check */
+        .replacement = {0x00, 0xbf}, /* NOP */
+    },
+    {
+        .name = "statistics: report the platform and the online revision",
+        .offset = 0x1b5cc8,
+        .original = MOVS_R3_IMMEDIATE(2),
+        .replacement = MOVS_R3_IMMEDIATE(ONLINE_PLATFORM_ANDROID << 6 | ONLINE_REVISION),
     },
 };
 

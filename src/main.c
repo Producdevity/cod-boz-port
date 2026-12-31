@@ -1,3 +1,4 @@
+#include "codboz_crossplay.h"
 #include "codboz_frame_interpolation.h"
 #include "codboz_game_patches.h"
 #include "codboz_rank_popup.h"
@@ -171,7 +172,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (!codboz_apply_game_patches(&loaded) || !codboz_install_frame_interpolation(&loaded) ||
-        !codboz_install_rank_popup_button(&loaded)) {
+        !codboz_install_rank_popup_button(&loaded) || !codboz_install_crossplay(&loaded)) {
         fprintf(stderr, "unsupported game executable\n");
         s3e_loaded_image_unmap(&loaded);
         s3e_host_shutdown();

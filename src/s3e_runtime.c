@@ -62,10 +62,17 @@ enum {
     CONTROLS_BO_PLAYER_CONTROLS_WIN = 0x00080101,
 };
 
+/* The game only reads the model for the statistics that it sends after login. The server at
+ * boz-online.xubi.org tells PortMaster from Android by it. It is the hash (djb2, lowercase) of
+ * "portmaster", as Android has the hash of its model name. */
+#define DEVICE_MODEL_PORTMASTER 0x985550b6u
+
 int32_t s3eDeviceGetInt(uint32_t key) {
     switch (key) {
     case 0:
         return DEVICE_TYPE_XPERIA_PLAY_BO;
+    case 2:
+        return (int32_t)DEVICE_MODEL_PORTMASTER;
     case 10:
         return CONTROLS_BO_PLAYER_CONTROLS_WIN;
     default:
